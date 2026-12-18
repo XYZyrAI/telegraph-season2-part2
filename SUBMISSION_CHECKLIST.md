@@ -19,69 +19,44 @@
 - [ ] **1.1 Anjoman Account & Wallet Link:** Sign in at https://anjoman.ai/dashboard/hackathon/season-2/part-2 with GitHub `XYZyrAI` and connect/verify `0x7dA66ca0D44B08f11C03dA324915A3a4316c949b`. Complete any KYC / payout eligibility check required on Anjoman.
 - [ ] **1.2 Generate Anjoman API Key (`anjoman_...`) for MCP:** Create a key on https://anjoman.ai/dashboard and confirm access with `@telegraphprotocol/telegraph-protocol-mcp` (`v2.4.2`).
 - [ ] **1.3 Sepolia ETH & Test USDC Faucets:** Ensure `0x7dA66ca0D44B08f11C03dA324915A3a4316c949b` holds Sepolia ETH (~`0.05 ETH` via Google Cloud / Alchemy Sepolia faucet) and test USDC (`0xcc194e1a843B658526D0D5C431f670028582Ae17`) for registration/stake calls if required on `devnode`.
-- [ ] **1.4 Fork & Publish Clean Public Repo:** Create public repo `https://github.com/XYZyrAI/telegraph-season2-part2` from this workspace (`.gitignore` already excludes `.env`, `private_eval_material/`, `.cache/`, `adapters/packages/*.safetensors`, `node_modules/`), and fork `telegraphprotocol/bounties` so you can open clean PRs after claiming issues.
+- [x] **1.4 Fork & Publish Clean Public Repo:** Published clean public repo **https://github.com/XYZyrAI/telegraph-season2-part2** (`.gitignore` excludes `.env`, `private_eval_material/`, `.cache/`, `adapters/packages/*.safetensors`, `node_modules/`). Fork `telegraphprotocol/bounties` when ready to open PRs from `[YOU]` final verification.
 
 ---
 
-## Phase 2 — Track 01: Deploy & Register `6` Cloudflare Worker Miners (~15 min)
+## Phase 2 — Track 01: `6` Cloudflare Worker Miners (Deployed Live + Verified)
 
-Our 6 Worker slugs (`xyzyr-btc-hashprice`, `xyzyr-grid-power`, `xyzyr-route-eta`, `xyzyr-macro-econ`, `xyzyr-eth-validator`, `xyzyr-usgs-sensor`) were verified free (`HTTP 404`) on `devnode` as of Dec 18, 2026.
+- [x] **Deployed all 6 stateless Workers** on `justsayit10000.workers.dev` and updated `miners/*/miner.yaml` + pushed raw manifests to `https://raw.githubusercontent.com/XYZyrAI/telegraph-season2-part2/main/miners/<dir>/miner.yaml`:
+  - `xyzyr-btc-hashprice`: `https://xyzyr-btc-hashprice.justsayit10000.workers.dev/hashprice` (`yamlHash`: `0xb8895181fc9868d872af7849599b624382b3ece13983865f58268023b0817c95`)
+  - `xyzyr-grid-power`: `https://xyzyr-grid-power.justsayit10000.workers.dev/grid-price` (`yamlHash`: `0x80ebaa6e0de90308fc5d8bd16bc3ff03416af23a268076ab16a883408faabf67`)
+  - `xyzyr-route-eta`: `https://xyzyr-route-eta.justsayit10000.workers.dev/eta` (`yamlHash`: `0xc17a3b9b330695a1fc34d4fa5d4d535cc2e77ef71e42a771ee172e23d45fe10e`)
+  - `xyzyr-macro-econ`: `https://xyzyr-macro-econ.justsayit10000.workers.dev/macro` (`yamlHash`: `0x6816b3ce97a5bb7bdac7ed0bd45a7c8adc59b8732ad1d5abd4cf0db5468420ad`)
+  - `xyzyr-eth-validator`: `https://xyzyr-eth-validator.justsayit10000.workers.dev/validator` (`yamlHash`: `0x49d7c5caa28bbde14c9ec715d1bc39c6e4a11c91c27f193ec53f852a7229903f`)
+  - `xyzyr-usgs-sensor`: `https://xyzyr-usgs-sensor.justsayit10000.workers.dev/sensor` (`yamlHash`: `0x6fcda0eccb6a0835875d31c91b70172edb0fc1eaefc661300a8b917c8863b618`)
 
-```bash
-cd c:\Users\PC\.gemini\antigravity\scratch\BuildingCryptoBounties\work\telegraph-season2-part2
+- [ ] **`[YOU]` On-Chain Sepolia Registration (`miners` + `adapters`):** Ensure `0x7dA66ca0D44B08f11C03dA324915A3a4316c949b` has Sepolia ETH, keep `PRIVATE_KEY` only in shell env (never commit), and run:
 
-# Deploy all 6 stateless Workers (no secrets needed)
-for d in btc-hashprice grid-power route-eta macro-econ eth-validator usgs-sensor; do
-  (cd "miners/$d" && npx wrangler deploy)
-done
+```powershell
+Set-Location "c:\Users\PC\.gemini\antigravity\scratch\BuildingCryptoBounties\work\telegraph-season2-part2"
+node scripts/register_all_sepolia.mjs --dry-run
+$env:PRIVATE_KEY = "0xYOUR_PRIVATE_KEY"
+node scripts/register_all_sepolia.mjs --only all
+Remove-Item Env:PRIVATE_KEY
 ```
 
-> **Important:** After deploying, replace `YOUR_SUBDOMAIN` in each `miners/<name>/miner.yaml` (`base_url: https://xyzyr-<name>.YOUR_SUBDOMAIN.workers.dev`) with your real `.workers.dev` subdomain, re-run `npm run validate:yamls` to capture updated `yamlHash` values, and push to your public repo (`raw.githubusercontent.com/XYZyrAI/...`).
-
-Register each miner on-chain on Sepolia Diamond (`0x72a70e949362670Bf8bceAd24eFC5b8f950aa08b`) once `yaml_url` and `endpoint` are live (`PRIVATE_KEY` only in shell env):
-1. Smoke-test `https://xyzyr-<name>.<YOUR_SUBDOMAIN>.workers.dev/health` for all 6 Workers.
-2. Call Telegraph CLI / `cast send` / devnode registration for each miner slug + raw GitHub `miner.yaml` URL + `validate:yamls` SHA-256 (`yamlHash`).
-3. Confirm all 6 appear healthy via `https://devnode.telegraphprotocol.com/api/miners`.
+Then confirm all 6 miners appear healthy via `https://devnode.telegraphprotocol.com/api/miners`.
 
 ---
 
-## Phase 3 — Track 02: Host & Register Winning Evaluator Adapter (`CODE_PATCH_VERIFY` Priority)
+## Phase 3 — Track 02: Hosted Evaluator Adapters (Live on Railway + Cloudflare)
 
-### Recommended Hosting & Submission Priority (Ranked)
-
-- **Recommended First Pick — `CODE_PATCH_VERIFY`** (`model-economy` #198 / `science-engineering` #268, `NO_CHAMP`): Largest improvement over the Foundation baseline (**`120/120` = `100%` vs `89/120` = `74.17%`**, **`+31` pairs / `+25.83 pp`**) and `+10.32` live `adapterexec` margin.
-- **Strong Backup — `MACRO_ECONOMIC_INDICATOR`** (`institutional-markets` #191 / `asset-management` #201 / `mining-power` #200, `NO_CHAMP`): Beats Foundation **`90/90` = `100%` vs `76/90` = `84.44%`** (**`+14` pairs**), beating the incumbent competitor who previously lost `28/30` vs `27/30` Foundation!
-- **Catalog-Exact Fallback — `CONTRACT_OBLIGATION_AUDIT`** (`legal` #192 / `business-commerce` #266, `NO_CHAMP`): Passes unmodified `./adapterbuild lora --score` (`0xbfbea348` x2) AND live `adapterexec`.
-
-### Where to Host `adapterexec` (`POST /runnable`) + `.safetensors` (`wasmUrl`)
-
-Validators fetch `wasmUrl` (static `3.16 MB` file) AND call `wasmRunnableUrl` (`POST /runnable`) over TLS (loopback/private IPs are rejected):
-
-| Hosting Option for `adapterexec` | Cost | `[YOU]` Setup Time | Cold Start / Memory Fit (`~2.2 GB` RAM) | Switching Cost |
-| --- | --- | --- | --- | --- |
-| **Option A (Recommended): Railway / Fly.io Docker (`Dockerfile.executor`) + Cloudflare R2 / HF for `.safetensors`** | ~$2–$5 free credit / mo | ~10 min | Always-on HTTPS, 4–8 GB RAM container handles `adapterexec` reliably (`~15s` boot) | Low (URLs only) |
-| **Option B: Cloudflared Named Tunnel from local WSL2 (`adapterexec`)** | $0 | ~8 min | Zero cloud deploy, but local PC must stay online for promotion + re-eval rounds | Low |
-| **Option C: Hugging Face Spaces Docker** | $0–$9/mo | ~15 min | Free tier 16 GB RAM, may sleep unless pinged (could fail live validator timeouts) | Low |
-
-**Pros & Cons:**
-- **Option A (Recommended — Railway/Fly Docker):** *Pros:* 24/7 uptime across validator epochs (remember `telegraph-season2` validators re-check live endpoints during judging!), clean TLS URL, `Dockerfile.executor` is already ready. *Cons:* Needs Railway/Fly card or free tier credit & R2/HF static URL for the `3.16 MB` `.safetensors`.
-- **Option B (Local `cloudflared` tunnel):** *Pros:* Zero cost, uses already-built WSL2 binary. *Cons:* Dies if your workstation sleeps/reboots before judging finishes.
-- **Option C (HF Spaces):** *Pros:* Free public URL. *Cons:* Free CPU Spaces suspend after idle, causing 502/timeout rejections during validator checks.
-- **Tie-breaker:** Use **Option B** only if you are keeping your PC awake during promotion window and want `$0`; use **Option A** for hands-off reliability through **`2027-01-01T23:59Z`**.
-
-```bash
-# Host adapters/packages/CODE_PATCH_VERIFY.safetensors publicly (e.g. R2, GitHub Release, or HF dataset),
-# build & push Dockerfile.executor (Railway or Docker host):
-docker build -f adapters/Dockerfile.executor \
-  --build-arg ADAPTER_FILE=packages/CODE_PATCH_VERIFY.safetensors \
-  -t xyzyr-cpv-adapter .
-
-# Verify public TLS endpoint before registering on Sepolia:
-# Foundation: ec915083f2861de46875bfafee1a9c93070d81d71a91cb22689a4adb4705b726
-# CODE_PATCH_VERIFY keccak256 (wasm_hash): 0x1c6e437b4f67d191f9faa6a6b720d918b29a1c4bca37f8088dd5009fec4fda0e
-# MACRO_ECONOMIC_INDICATOR keccak256:       0x63f8821228e1ad31c235fa7247d2ce34211f4951fa3cf5c8286a48ec952725fa
-# CONTRACT_OBLIGATION_AUDIT keccak256:      0x831fa2dd86457189a736a38d4588023646373413b55b8641bbcf53852b5c6b07
-```
+- [x] **Static `.safetensors` Packages Hosted (`xyzyr-adapter-pkgs.justsayit10000.workers.dev`, direct HTTP 200, Keccak-256 verified):**
+  - `CODE_PATCH_VERIFY.safetensors`: `https://xyzyr-adapter-pkgs.justsayit10000.workers.dev/CODE_PATCH_VERIFY.safetensors` (`3,162,928` B, `wasmHash`: `0x1c6e437b4f67d191f9faa6a6b720d918b29a1c4bca37f8088dd5009fec4fda0e`)
+  - `MACRO_ECONOMIC_INDICATOR.safetensors`: `https://xyzyr-adapter-pkgs.justsayit10000.workers.dev/MACRO_ECONOMIC_INDICATOR.safetensors` (`3,162,936` B, `wasmHash`: `0x63f8821228e1ad31c235fa7247d2ce34211f4951fa3cf5c8286a48ec952725fa`)
+  - `CONTRACT_OBLIGATION_AUDIT.safetensors`: `https://xyzyr-adapter-pkgs.justsayit10000.workers.dev/CONTRACT_OBLIGATION_AUDIT.safetensors` (`3,162,936` B, `wasmHash`: `0x831fa2dd86457189a736a38d4588023646373413b55b8641bbcf53852b5c6b07`)
+- [x] **Live Railway `adapterexec` Endpoints Verified (`POST /runnable`, bit-exact x2):**
+  - `CODE_PATCH_VERIFY` (Primary, `#198` `model-economy`): **`https://adapter-cpv-production.up.railway.app/runnable`** (`chosen_f32: 3.750486`, `rejected_f32: -6.566244`, `+10.31673` margin; `120/120` = `100%` vs Foundation `89/120`)
+  - `MACRO_ECONOMIC_INDICATOR` (Backup, `#201`/`#200`): **`https://adapter-macro-production.up.railway.app/runnable`** (`chosen_f32: 5.476408`, `rejected_f32: -5.933205`, `+11.409613` margin; `90/90` = `100%` vs Foundation `76/90`)
+- [ ] **`[YOU]` Register Adapters on Sepolia:** Covered automatically by `node scripts/register_all_sepolia.mjs --only all` (or `--only adapters`) above!
 
 ---
 
@@ -146,34 +121,12 @@ Live Anjoman rules require calling Telegraph via MCP and logging reproducible re
 
 ---
 
-## Phase 6 — GitHub Claims, PRs & Final Portal Submit (`telegraphprotocol/bounties`)
+## Phase 6 — GitHub Claims, Progress Updates, PRs & Final Anjoman Submission (`telegraphprotocol/bounties`)
 
 Remember Telegraph's `CONTRIBUTING.md` rules: non-exclusive `/claim` on the mission issue, `/progress` within `<72h`, NEVER commit raw `eval_material` rows to the public PR, and submit all links on **`https://anjoman.ai/dashboard/submit`** before **`2027-01-01T23:59Z`**.
 
-### Recommended Claim Issues & Copy-Paste Templates
-
-Priority issues (0 Season II Part 2 PRs as of Dec 18, 2026):
-- **`#198`** (`Mission 10 — Model Economy`) — Track 02 `CODE_PATCH_VERIFY` Adapter + Track 03 Eval Pool
-- **`#200`** (`Mission 12 — Mining & Power`) — Track 01 `xyzyr-btc-hashprice` + `xyzyr-grid-power` + Track 02 `MACRO_ECONOMIC_INDICATOR` + Track 03 Eval Pool
-- **`#199`** (`Mission 11 — Autonomous Systems`) — Track 01 `xyzyr-route-eta` + `xyzyr-usgs-sensor`
-- **`#191`** (`Mission 03 — Institutional Markets`) / **`#201`** (`Mission 13 — Asset Management`) — Track 01 `xyzyr-macro-econ` + Track 02 `MACRO_ECONOMIC_INDICATOR`
-- **`#266`** (`Mission 16 — Business & Commerce`) — Track 02 `CONTRACT_OBLIGATION_AUDIT` + Track 03 `CARRIER_SERVICEABILITY_GENERAL` (unblocking 2/3 submitters) + `DELIVERY_WINDOW_VERIFY_GENERAL`
-
-```markdown
-<!-- Step 1: Post on each chosen issue (#198, #200, #199, #201, #266) -->
-/claim
-Tracks: Track 01 (Miners), Track 02 (Evaluator Adapter), Track 03 (Eval Pool Material)
-Builder: XYZyrAI | Wallet: 0x7dA66ca0D44B08f11C03dA324915A3a4316c949b
-Plan: Registering keyless real-data workers, unseen-benchmarked lora-v2 adapters, and signed shortcut-free evaluation material batches.
-
-<!-- Step 2: Within 72h, post /progress with deployed URLs + registration TX hashes -->
-/progress
-- Miners deployed: <WORKER_URLS>
-- Devnode miner/wasm registration TXs: <SEPOLIA_TX_HASHES>
-- Evalpool batch hashes uploaded privately: <SHA256_FROM_UPLOAD_OUTPUT>
-
-<!-- Step 3: Open PR to telegraphprotocol/bounties referencing issue & post /submit -->
-/submit https://github.com/telegraphprotocol/bounties/pull/<PR_NUMBER>
-```
-
-- [ ] Submit final project entry (GitHub repo/PR URLs, live endpoints, registration IDs/TXs, MCP run log, 2–5 min video URL) at **https://anjoman.ai/dashboard/submit** before **`2027-01-01T23:59Z`**.
+- [x] **Claimed & Logged Progress (`@XYZyrAI`) on `telegraphprotocol/bounties`:** Issues **`#198`**, **`#200`**, **`#199`**, **`#201`**, and **`#266`** (verified `github-actions` claim + progress recordings).
+- [ ] **`[YOU]` Open Final PRs & Post `/submit`:** Once Phases 2–5 (`register_all_sepolia.mjs`, `upload_evalpool.mjs`, MCP run log, 2–5 min video) are finished:
+  1. Fork `telegraphprotocol/bounties` to `XYZyrAI/bounties` (if opening PRs into upstream) and submit clean PRs using `.github/PULL_REQUEST_TEMPLATE.md` (`## What changed?`, `## Why?`, `## Proof`, `## Checklist`) — **never** commit `private_eval_material/` rows.
+  2. Post `/submit https://github.com/telegraphprotocol/bounties/pull/<PR_NUMBER>` on each completed issue.
+  3. Submit final project entry (GitHub repo/PR URLs, live Cloudflare/Railway URLs, Sepolia registration TXs, MCP run log, 2–5 min video URL) at **`https://anjoman.ai/dashboard/submit`** before **`2027-01-01T23:59Z`**.
