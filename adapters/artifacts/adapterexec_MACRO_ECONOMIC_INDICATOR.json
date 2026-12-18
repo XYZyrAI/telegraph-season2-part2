@@ -1,0 +1,15 @@
+{
+  "package": "MACRO_ECONOMIC_INDICATOR.safetensors",
+  "adapter_sha256": "99739d9126a6b0e382bcb3c2cd61c22c105e960114c1f0b04fbcf27e73c5499b",
+  "adapter_keccak256_wasm_hash": "0x63f8821228e1ad31c235fa7247d2ce34211f4951fa3cf5c8286a48ec952725fa",
+  "foundation_hash": "ec915083f2861de46875bfafee1a9c93070d81d71a91cb22689a4adb4705b726",
+  "tokenizer_hash": "8bfb874b90f3b3ea9481289bf351eef77462f0935f526ea107f53789708cc5d4",
+  "bit_exact_repeats": 2,
+  "identity_hashes_verified": true,
+  "input_root": "09a945dda5ae65ef0e740978ec3b2f028369e6dc20d97534941234c3869b0476",
+  "chosen_u32": 1085226684,
+  "chosen_f32": 5.476408,
+  "rejected_u32": 3233668304,
+  "rejected_f32": -5.933205,
+  "margin": 11.409613
+}

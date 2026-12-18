@@ -1,0 +1,112 @@
+version: "1"
+kind: miner
+slug: xyzyr-macro-econ
+protocol: generic
+name: XYZyrAI Macroeconomic Indicator Oracle
+description: >
+  Keyless macroeconomic statistics miner backed directly by the World Bank Open
+  Data API v2. Resolves ISO codes and country names for unemployment rate
+  (SL.UEM.TOTL.ZS), CPI inflation (FP.CPI.TOTL.ZG), and GDP growth (NY.GDP.MKTP.KD.ZG)
+  for exact requested years or latest published print.
+base_url: https://xyzyr-macro-econ.justsayit10000.workers.dev
+
+auth:
+  type: none
+
+rate_limit_per_sec: 4
+cache_ttl_sec: 300
+circuit_threshold: 5
+circuit_cooldown_seconds: 30
+
+docs:
+  repository: https://github.com/XYZyrAI/telegraph-season2-part2
+
+errors:
+  message_path: error
+  status_path: status
+  success_values: ["ok"]
+
+endpoints:
+  - path: /macro
+    external_path: /macro
+    method: GET
+    description: >
+      Query World Bank macroeconomic statistics (default: unemployment rate
+      SL.UEM.TOTL.ZS) for a given country and optional year.
+    intents: [MACRO_ECONOMIC_INDICATOR_GENERAL]
+    params:
+      query:
+        required:
+          - name: indicator
+            type: string
+            intents: [MACRO_ECONOMIC_INDICATOR_GENERAL]
+            description: "Macroeconomic indicator name."
+            accepted_fields:
+              - value: unemployment rate
+                intents: [MACRO_ECONOMIC_INDICATOR_GENERAL]
+                description: "Unemployment rate (% of total labor force, World Bank SL.UEM.TOTL.ZS)."
+              - value: inflation
+                intents: [MACRO_ECONOMIC_INDICATOR_GENERAL]
+                description: "Consumer price inflation, annual % (World Bank FP.CPI.TOTL.ZG)."
+              - value: gdp growth
+                intents: [MACRO_ECONOMIC_INDICATOR_GENERAL]
+                description: "Annual GDP growth % (World Bank NY.GDP.MKTP.KD.ZG)."
+          - name: country
+            type: string
+            intents: [MACRO_ECONOMIC_INDICATOR_GENERAL]
+            description: "Country name, ISO2 code (e.g. US, DE), or ISO3 code (e.g. USA, DEU)."
+        optional:
+          - name: year
+            type: integer
+            intents: [MACRO_ECONOMIC_INDICATOR_GENERAL]
+            description: "Reference year (1960-2100). Omit for the latest published non-null observation."
+
+input_schema:
+  type: object
+  required: [indicator, country]
+  properties:
+    indicator:
+      type: string
+      enum: ["unemployment rate", "inflation", "cpi", "gdp growth"]
+    country:
+      type: string
+    year:
+      type: integer
+      minimum: 1960
+      maximum: 2100
+
+output_schema:
+  type: object
+  properties:
+    rate_pct:
+      type: number
+    country:
+      type: string
+    country_name:
+      type: string
+    indicator_code:
+      type: string
+    year:
+      type: integer
+
+intent_mapping:
+  MACRO_ECONOMIC_INDICATOR_GENERAL:
+    endpoint: /macro
+    input:
+      indicator:
+        from: indicator
+      country:
+        from: country
+      year:
+        from: year
+    output:
+      rate_pct:
+        path: rate_pct
+        unit: percent
+
+semantics:
+  signal_mapping:
+    label_field: rate_pct
+    reason_field: source
+  supported_intents:
+    - MACRO_ECONOMIC_INDICATOR_GENERAL

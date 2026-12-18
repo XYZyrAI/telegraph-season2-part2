@@ -1,0 +1,15 @@
+{
+  "package": "CODE_PATCH_VERIFY.safetensors",
+  "adapter_sha256": "37d43f206e27774be1504673aa631e3f94575177a10e879eba2ef1b94c2ff57a",
+  "adapter_keccak256_wasm_hash": "0x1c6e437b4f67d191f9faa6a6b720d918b29a1c4bca37f8088dd5009fec4fda0e",
+  "foundation_hash": "ec915083f2861de46875bfafee1a9c93070d81d71a91cb22689a4adb4705b726",
+  "tokenizer_hash": "8bfb874b90f3b3ea9481289bf351eef77462f0935f526ea107f53789708cc5d4",
+  "bit_exact_repeats": 2,
+  "identity_hashes_verified": true,
+  "input_root": "e35cd97ac9d206711fcad8d39e4f7032e20b8d7289b26f1327b0fe8d918f8859",
+  "chosen_u32": 1081083896,
+  "chosen_f32": 3.750486,
+  "rejected_u32": 3234995883,
+  "rejected_f32": -6.566244,
+  "margin": 10.31673
+}

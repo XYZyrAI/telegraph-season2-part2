@@ -1,0 +1,103 @@
+version: "1"
+kind: miner
+slug: xyzyr-grid-power
+protocol: generic
+name: XYZyrAI Grid Power Price Oracle
+description: >
+  Live wholesale electricity LMP miner backed by CAISO OASIS PRC_LMP
+  (NP15, SP15, ZP26, DLAP_PGAE, DLAP_SCE, DLAP_SDGE, and exact operator node IDs)
+  plus European day-ahead bidding zones via Fraunhofer Energy-Charts with ECB
+  Frankfurter EUR/USD conversion. Never fabricates missing settlement hours.
+base_url: https://xyzyr-grid-power.justsayit10000.workers.dev
+
+auth:
+  type: none
+
+rate_limit_per_sec: 2
+cache_ttl_sec: 60
+circuit_threshold: 5
+circuit_cooldown_seconds: 30
+
+docs:
+  repository: https://github.com/XYZyrAI/telegraph-season2-part2
+
+errors:
+  message_path: error
+  status_path: status
+  success_values: ["ok"]
+
+endpoints:
+  - path: /grid-price
+    external_path: /grid-price
+    method: GET
+    description: >
+      Fetch exact day-ahead or real-time wholesale electricity price in USD/MWh
+      for a CAISO node/hub (NP15, SP15, ZP26, TH_NP15_GEN-APND) or European bidding
+      zone (DE-LU, FR, NL, FI, etc.) at the requested UTC settlement hour.
+    intents: [GRID_POWER_PRICE_GENERAL]
+    params:
+      query:
+        required:
+          - name: node_or_zone
+            type: string
+            intents: [GRID_POWER_PRICE_GENERAL]
+            description: "Pricing node or bidding zone (e.g. TH_NP15_GEN-APND, NP15, SP15, ZP26, DLAP_PGAE-APND, DE-LU, FR)."
+        optional:
+          - name: interval_start
+            type: string
+            intents: [GRID_POWER_PRICE_GENERAL]
+            description: "UTC ISO-8601 start of the settlement hour (e.g. 2026-12-17T06:00:00Z). Omit for latest available hour."
+
+input_schema:
+  type: object
+  required: [node_or_zone]
+  properties:
+    node_or_zone:
+      type: string
+      description: Pricing node or bidding zone.
+    interval_start:
+      type: string
+      description: UTC ISO-8601 settlement hour start.
+
+output_schema:
+  type: object
+  properties:
+    lmp_usd_per_mwh:
+      type: number
+    node_or_zone:
+      type: string
+    market:
+      type: string
+    interval_start:
+      type: string
+    currency:
+      type: string
+
+intent_mapping:
+  GRID_POWER_PRICE_GENERAL:
+    endpoint: /grid-price
+    input:
+      node_or_zone:
+        from: node_or_zone
+      interval_start:
+        from: interval_start
+        time_format: rfc3339
+    output:
+      lmp_usd_per_mwh:
+        path: lmp_usd_per_mwh
+        unit: USD per MWh
+      node_or_zone:
+        path: node_or_zone
+      market:
+        path: market
+      interval_start:
+        path: interval_start
+      currency:
+        path: currency
+
+semantics:
+  signal_mapping:
+    label_field: lmp_usd_per_mwh
+    reason_field: source
+  supported_intents:
+    - GRID_POWER_PRICE_GENERAL

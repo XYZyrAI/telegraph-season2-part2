@@ -1,0 +1,25 @@
+# Secrets, private keys & local wallets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*wallet*.json
+*.secret
+
+# Protected evaluation pool material (must NOT be committed to public repos)
+private_eval_material/
+*.priv.jsonl
+
+# Local cache, dependencies, and model/training artifacts
+.cache/
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+foundation/
+runs/
+*.safetensors
+.wrangler/
+.DS_Store
+Thumbs.db

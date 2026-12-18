@@ -1,0 +1,3 @@
+name = "xyzyr-btc-hashprice"
+main = "worker.js"
+compatibility_date = "2025-12-01"

@@ -1,0 +1,82 @@
+version: "1"
+kind: miner
+slug: xyzyr-eth-validator
+protocol: generic
+name: XYZyrAI Ethereum Validator Performance Oracle
+description: >
+  Live Ethereum beacon-chain validator telemetry oracle querying standard
+  Beacon REST API nodes (PublicNode + ChainSafe Lodestar fallback) for exact
+  validator effective_balance (gwei), actual balance, status, and slashing state.
+base_url: https://xyzyr-eth-validator.justsayit10000.workers.dev
+
+auth:
+  type: none
+
+rate_limit_per_sec: 4
+cache_ttl_sec: 30
+circuit_threshold: 5
+circuit_cooldown_seconds: 30
+
+docs:
+  repository: https://github.com/XYZyrAI/telegraph-season2-part2
+
+errors:
+  message_path: error
+  status_path: api_status
+  success_values: ["ok"]
+
+endpoints:
+  - path: /validator
+    external_path: /validator
+    method: GET
+    description: >
+      Look up an Ethereum beacon-chain validator by integer index or 0x pubkey
+      and return effective_balance in gwei, actual balance, lifecycle status, and
+      slashed boolean.
+    intents: [VALIDATOR_PERFORMANCE_VERIFY_GENERAL]
+    params:
+      query:
+        required:
+          - name: validator_index
+            type: integer
+            intents: [VALIDATOR_PERFORMANCE_VERIFY_GENERAL]
+            description: "Ethereum beacon-chain validator index (0 to 1000000000)."
+
+input_schema:
+  type: object
+  required: [validator_index]
+  properties:
+    validator_index:
+      type: integer
+      minimum: 0
+      maximum: 1000000000
+
+output_schema:
+  type: object
+  properties:
+    effective_balance:
+      type: number
+    balance_gwei:
+      type: number
+    status:
+      type: string
+    slashed:
+      type: boolean
+
+intent_mapping:
+  VALIDATOR_PERFORMANCE_VERIFY_GENERAL:
+    endpoint: /validator
+    input:
+      validator_index:
+        from: validator_index
+    output:
+      effective_balance:
+        path: effective_balance
+        unit: gwei
+
+semantics:
+  signal_mapping:
+    label_field: effective_balance
+    reason_field: source
+  supported_intents:
+    - VALIDATOR_PERFORMANCE_VERIFY_GENERAL

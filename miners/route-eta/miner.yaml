@@ -1,0 +1,90 @@
+version: "1"
+kind: miner
+slug: xyzyr-route-eta
+protocol: generic
+name: XYZyrAI Driving Route ETA Oracle
+description: >
+  Keyless road-network driving ETA oracle combining OpenStreetMap Nominatim and
+  Komoot Photon geocoding with OSRM car routing. Returns exact driving time in
+  seconds and distance in kilometers between arbitrary addresses or coordinates.
+base_url: https://xyzyr-route-eta.justsayit10000.workers.dev
+
+auth:
+  type: none
+
+rate_limit_per_sec: 1
+cache_ttl_sec: 60
+circuit_threshold: 5
+circuit_cooldown_seconds: 30
+
+docs:
+  repository: https://github.com/XYZyrAI/telegraph-season2-part2
+
+errors:
+  message_path: error
+  status_path: status
+  success_values: ["ok"]
+
+endpoints:
+  - path: /eta
+    external_path: /eta
+    method: GET
+    description: >
+      Compute driving duration in whole seconds and distance between an origin
+      and destination (place name, street address, or lat,lon coordinates).
+    intents: [ROUTE_ETA_GENERAL]
+    params:
+      query:
+        required:
+          - name: origin
+            type: string
+            intents: [ROUTE_ETA_GENERAL]
+            description: "Origin address, landmark, city, or 'lat,lon' decimal coordinates."
+          - name: destination
+            type: string
+            intents: [ROUTE_ETA_GENERAL]
+            description: "Destination address, landmark, city, or 'lat,lon' decimal coordinates."
+
+input_schema:
+  type: object
+  required: [origin, destination]
+  properties:
+    origin:
+      type: string
+      description: Start point address or coordinates.
+    destination:
+      type: string
+      description: End point address or coordinates.
+
+output_schema:
+  type: object
+  properties:
+    duration:
+      type: integer
+      description: Driving time in seconds.
+    distance_km:
+      type: number
+    from_coords:
+      type: string
+    to_coords:
+      type: string
+
+intent_mapping:
+  ROUTE_ETA_GENERAL:
+    endpoint: /eta
+    input:
+      origin:
+        from: origin
+      destination:
+        from: destination
+    output:
+      duration:
+        path: duration
+        unit: seconds
+
+semantics:
+  signal_mapping:
+    label_field: duration
+    reason_field: source
+  supported_intents:
+    - ROUTE_ETA_GENERAL

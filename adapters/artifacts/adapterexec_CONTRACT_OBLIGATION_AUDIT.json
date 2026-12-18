@@ -1,0 +1,15 @@
+{
+  "package": "CONTRACT_OBLIGATION_AUDIT.safetensors",
+  "adapter_sha256": "88bd6c18bb1adaea4e6d23012ceb07866eeb64a95d6a1635227a8bfa963d1da2",
+  "adapter_keccak256_wasm_hash": "0x831fa2dd86457189a736a38d4588023646373413b55b8641bbcf53852b5c6b07",
+  "foundation_hash": "ec915083f2861de46875bfafee1a9c93070d81d71a91cb22689a4adb4705b726",
+  "tokenizer_hash": "8bfb874b90f3b3ea9481289bf351eef77462f0935f526ea107f53789708cc5d4",
+  "bit_exact_repeats": 2,
+  "identity_hashes_verified": true,
+  "input_root": "03c9d8c51ddd01c51d9a3ffaaa73a55ea5f39e04583285a90989a8694cd6c9ab",
+  "chosen_u32": 1081037600,
+  "chosen_f32": 3.739449,
+  "rejected_u32": 3235204806,
+  "rejected_f32": -6.665866,
+  "margin": 10.405314
+}

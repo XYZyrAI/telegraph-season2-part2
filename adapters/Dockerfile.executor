@@ -1,0 +1,35 @@
+# Production Runnable Executor Dockerfile for Telegraph Evaluator Adapters
+# Serves `adapterexec` over HTTP (`POST /runnable`) using the pinned 512-token
+# MiniCheck-DeBERTa-v3-Large Foundation Model + Wasmtime v51 engine.
+#
+# Build (example for CODE_PATCH_VERIFY):
+#   docker build -f adapters/Dockerfile.executor --build-arg ADAPTER_URL=https://xyzyr-adapter-pkgs.justsayit10000.workers.dev/CODE_PATCH_VERIFY.safetensors --build-arg ADAPTER_SHA256=37d43f206e27774be1504673aa631e3f94575177a10e879eba2ef1b94c2ff57a -t xyzyr-adapterexec .
+# Run:
+#   docker run -p 8080:8080 xyzyr-adapterexec
+
+FROM golang:1.25.7-bookworm AS builder
+RUN apt-get update && apt-get install -y --no-install-recommends git curl ca-certificates gcc g++ && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+RUN git clone --depth 1 https://github.com/telegraphprotocol/telegraph-wasm-baseline.git .
+RUN CGO_ENABLED=1 go build -o /usr/local/bin/adapterexec ./cmd/adapterexec
+RUN bash scripts/download-foundation.sh /opt/foundation
+
+FROM debian:bookworm-slim
+ARG ADAPTER_URL
+ARG ADAPTER_SHA256
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/* \
+    && test -n "$ADAPTER_URL" \
+    && curl -fsSL "$ADAPTER_URL" -o /opt/adapter.safetensors \
+    && if [ -n "$ADAPTER_SHA256" ]; then echo "$ADAPTER_SHA256  /opt/adapter.safetensors" | sha256sum -c -; fi
+COPY --from=builder /usr/local/bin/adapterexec /usr/local/bin/adapterexec
+COPY --from=builder /opt/foundation /opt/foundation
+
+ENV FOUNDATION_MODEL_PATH=/opt/foundation/foundation.json
+ENV FOUNDATION_MODEL_HASH=ec915083f2861de46875bfafee1a9c93070d81d71a91cb22689a4adb4705b726
+ENV FOUNDATION_MODEL_VERSION=minicheck-deberta-v3-large
+ENV FOUNDATION_ENGINE_WASM_PATH=/opt/foundation/foundation_engine.wasm
+ENV FOUNDATION_ENGINE_WASM_HASH=7927d9c857e575ac21b3f2a7b6d5b2fa0d1af8f2c8dd68ef75078ff56ef9a5e8
+ENV PORT=8080
+
+EXPOSE 8080
+CMD ["sh", "-c", "exec adapterexec --package /opt/adapter.safetensors --listen 0.0.0.0:${PORT:-8080}"]

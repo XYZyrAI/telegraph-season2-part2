@@ -1,0 +1,64 @@
+{
+  "total_preference_pairs": 330,
+  "truth_sources": 1,
+  "batches": [
+    {
+      "intent_id": "MINING_HASHPRICE_VERIFY_GENERAL",
+      "missions": [
+        "mining-power"
+      ],
+      "row_count": 55,
+      "provenance_disclosure": "public_api (mempool.space)",
+      "local_private_file": "private_eval_material/MINING_HASHPRICE_VERIFY_GENERAL.jsonl"
+    },
+    {
+      "intent_id": "MACRO_ECONOMIC_INDICATOR_GENERAL",
+      "missions": [
+        "institutional-markets",
+        "asset-management",
+        "mining-power"
+      ],
+      "row_count": 55,
+      "provenance_disclosure": "public_api (api.worldbank.org 2023-2024)",
+      "local_private_file": "private_eval_material/MACRO_ECONOMIC_INDICATOR_GENERAL.jsonl"
+    },
+    {
+      "intent_id": "CODE_PATCH_VERIFY_GENERAL",
+      "missions": [
+        "model-economy",
+        "science-engineering"
+      ],
+      "row_count": 55,
+      "provenance_disclosure": "synthetic (disjoint patch/CI benchmark)",
+      "local_private_file": "private_eval_material/CODE_PATCH_VERIFY_GENERAL.jsonl"
+    },
+    {
+      "intent_id": "CARRIER_SERVICEABILITY_GENERAL",
+      "missions": [
+        "business-commerce"
+      ],
+      "row_count": 55,
+      "provenance_disclosure": "synthetic (unblocks 2/3 submitters)",
+      "local_private_file": "private_eval_material/CARRIER_SERVICEABILITY_GENERAL.jsonl"
+    },
+    {
+      "intent_id": "TRAVEL_DISRUPTION_GENERAL",
+      "missions": [
+        "consumer-automation"
+      ],
+      "row_count": 55,
+      "provenance_disclosure": "synthetic (expands 23-row pool)",
+      "local_private_file": "private_eval_material/TRAVEL_DISRUPTION_GENERAL.jsonl"
+    },
+    {
+      "intent_id": "DELIVERY_WINDOW_VERIFY_GENERAL",
+      "missions": [
+        "consumer-automation",
+        "business-commerce"
+      ],
+      "row_count": 55,
+      "provenance_disclosure": "synthetic",
+      "local_private_file": "private_eval_material/DELIVERY_WINDOW_VERIFY_GENERAL.jsonl"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "eval_data": "/mnt/c/Users/PC/.gemini/antigravity/scratch/BuildingCryptoBounties/work/telegraph-season2-part2/adapters/data/MACRO_ECONOMIC_INDICATOR.unseen_eval.jsonl",
+  "peft_dir": "runs/MACRO_ECONOMIC_INDICATOR/adapter",
+  "foundation_baseline": {
+    "n": 90,
+    "wins": 76,
+    "losses": 14,
+    "ties": 0,
+    "win_rate": 0.8444,
+    "mean_margin": 4.9188
+  },
+  "trained_adapter": {
+    "n": 90,
+    "wins": 90,
+    "losses": 0,
+    "ties": 0,
+    "win_rate": 1.0,
+    "mean_margin": 10.989
+  },
+  "pair_improvement_over_foundation": 14,
+  "clears_2_pair_replacement_margin": true
+}

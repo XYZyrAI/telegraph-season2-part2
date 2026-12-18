@@ -1,0 +1,92 @@
+version: "1"
+kind: miner
+slug: xyzyr-btc-hashprice
+protocol: generic
+name: XYZyrAI Bitcoin Hashprice Oracle
+description: >
+  Deterministic Bitcoin proof-of-work hashprice miner computed from live block
+  reward, transaction fees, difficulty, and BTC/USD price via mempool.space
+  with blockstream.info fallback. Returns exact sats/PH/s/day and USD/PH/s/day.
+base_url: https://xyzyr-btc-hashprice.justsayit10000.workers.dev
+
+auth:
+  type: none
+
+rate_limit_per_sec: 4
+cache_ttl_sec: 15
+circuit_threshold: 5
+circuit_cooldown_seconds: 30
+
+docs:
+  repository: https://github.com/XYZyrAI/telegraph-season2-part2
+
+errors:
+  message_path: error
+  status_path: status
+  success_values: ["ok"]
+
+endpoints:
+  - path: /hashprice
+    external_path: /hashprice
+    method: GET
+    description: >
+      Compute exact Bitcoin hashprice in satoshis per PH/s per day and USD per
+      PH/s per day at a requested block height (or latest chain tip if omitted).
+    intents: [MINING_HASHPRICE_VERIFY_GENERAL]
+    params:
+      query:
+        optional:
+          - name: block_height
+            type: integer
+            intents: [MINING_HASHPRICE_VERIFY_GENERAL]
+            description: "Bitcoin block height (integer 0 to 100000000). Omit or pass 'latest' for current chain tip."
+
+input_schema:
+  type: object
+  properties:
+    block_height:
+      type: integer
+      minimum: 0
+      maximum: 100000000
+      description: Bitcoin block height to compute hashprice at.
+
+output_schema:
+  type: object
+  properties:
+    hashprice_sats_per_ph_day:
+      type: number
+    hashprice_usd_per_ph_day:
+      type: number
+    hashrate_eh_s:
+      type: number
+    block_height:
+      type: integer
+    difficulty:
+      type: number
+
+intent_mapping:
+  MINING_HASHPRICE_VERIFY_GENERAL:
+    endpoint: /hashprice
+    input:
+      block_height:
+        from: block_height
+        how: "Bitcoin block height integer; omit if asking for current/latest hashprice."
+    output:
+      hashprice_sats_per_ph_day:
+        path: hashprice_sats_per_ph_day
+        unit: sats per PH/s per day
+      block_height:
+        path: block_height
+      hashrate_eh_s:
+        path: hashrate_eh_s
+        unit: EH/s
+      hashprice_usd_per_ph_day:
+        path: hashprice_usd_per_ph_day
+        unit: USD per PH/s per day
+
+semantics:
+  signal_mapping:
+    label_field: hashprice_sats_per_ph_day
+    reason_field: source
+  supported_intents:
+    - MINING_HASHPRICE_VERIFY_GENERAL

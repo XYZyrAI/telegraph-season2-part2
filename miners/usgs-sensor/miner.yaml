@@ -1,0 +1,97 @@
+version: "1"
+kind: miner
+slug: xyzyr-usgs-sensor
+protocol: generic
+name: XYZyrAI Publisher-Backed Sensor Telemetry Oracle
+description: >
+  Keyless real-time environmental and hydrological sensor telemetry miner backed
+  by USGS Water Data OGC API & NWIS, NOAA NWS / METAR observations, and NOAA
+  NDBC marine buoys. Preserves native units and exact observation timestamps.
+base_url: https://xyzyr-usgs-sensor.justsayit10000.workers.dev
+
+auth:
+  type: none
+
+rate_limit_per_sec: 2
+cache_ttl_sec: 60
+circuit_threshold: 5
+circuit_cooldown_seconds: 30
+
+docs:
+  repository: https://github.com/XYZyrAI/telegraph-season2-part2
+
+errors:
+  message_path: error
+  status_path: ok
+  success_values: ["true"]
+
+endpoints:
+  - path: /sensor
+    external_path: /sensor
+    method: GET
+    description: >
+      Retrieve live verified sensor telemetry (value, native unit, ISO-8601 observed_at)
+      from an explicitly identified USGS site (e.g. USGS 01646500), NWS station (e.g. KJFK),
+      or NOAA NDBC buoy (e.g. NDBC 41029).
+    intents: [SENSOR_TELEMETRY_VERIFY_GENERAL]
+    params:
+      query:
+        required:
+          - name: sensor
+            type: string
+            intents: [SENSOR_TELEMETRY_VERIFY_GENERAL]
+            description: "Publisher sensor ID: e.g. 'USGS 01646500', 'NWS KJFK', or 'NDBC 41029'."
+          - name: metric
+            type: string
+            intents: [SENSOR_TELEMETRY_VERIFY_GENERAL]
+            description: "Quantity to read: streamflow, gage height, water temperature, wind speed, barometric pressure, or wave height."
+
+input_schema:
+  type: object
+  required: [sensor, metric]
+  properties:
+    sensor:
+      type: string
+    metric:
+      type: string
+
+output_schema:
+  type: object
+  properties:
+    sensor:
+      type: string
+    metric:
+      type: string
+    value:
+      type: number
+    unit:
+      type: string
+    observed_at:
+      type: string
+
+intent_mapping:
+  SENSOR_TELEMETRY_VERIFY_GENERAL:
+    endpoint: /sensor
+    input:
+      sensor:
+        from: sensor
+      metric:
+        from: metric
+    output:
+      sensor:
+        path: sensor
+      metric:
+        path: metric
+      value:
+        path: value
+      unit:
+        path: unit
+      observed_at:
+        path: observed_at
+
+semantics:
+  signal_mapping:
+    label_field: value
+    reason_field: source
+  supported_intents:
+    - SENSOR_TELEMETRY_VERIFY_GENERAL

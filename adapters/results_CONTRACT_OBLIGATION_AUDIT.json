@@ -1,0 +1,22 @@
+{
+  "eval_data": "/mnt/c/Users/PC/.gemini/antigravity/scratch/BuildingCryptoBounties/work/telegraph-season2-part2/adapters/data/CONTRACT_OBLIGATION_AUDIT.unseen_eval.jsonl",
+  "peft_dir": "runs/CONTRACT_OBLIGATION_AUDIT/adapter",
+  "foundation_baseline": {
+    "n": 120,
+    "wins": 120,
+    "losses": 0,
+    "ties": 0,
+    "win_rate": 1.0,
+    "mean_margin": 8.7144
+  },
+  "trained_adapter": {
+    "n": 120,
+    "wins": 120,
+    "losses": 0,
+    "ties": 0,
+    "win_rate": 1.0,
+    "mean_margin": 10.3416
+  },
+  "pair_improvement_over_foundation": 0,
+  "clears_2_pair_replacement_margin": false
+}

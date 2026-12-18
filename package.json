@@ -1,0 +1,17 @@
+{
+  "name": "xyzyrai-telegraph-season2-part2",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "XYZyrAI multi-track deliverables for Telegraph Protocol / Anjoman Season II Part 2 (Miners, Evaluator Adapters, Evaluation Pool Material).",
+  "license": "MIT",
+  "scripts": {
+    "test": "node tests/run_tests.mjs",
+    "test:live": "node tests/run_tests.mjs --live",
+    "validate:yamls": "node scripts/validate_yamls.mjs"
+  },
+  "dependencies": {
+    "js-yaml": "^4.1.0",
+    "viem": "^2.23.0"
+  }
+}
