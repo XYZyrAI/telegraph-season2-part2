@@ -46,7 +46,7 @@ All 6 workers implement stateless Cloudflare Worker handlers (`handleRequest(req
 | `xyzyr-btc-hashprice` | `MINING_HASHPRICE_VERIFY_GENERAL` | `#200` `mining-power` | [`GET /hashprice`](https://xyzyr-btc-hashprice.justsayit10000.workers.dev/hashprice?block_height=870000) | `mempool.space`, `blockstream.info` | `0xb8895181fc9868d872af7849599b624382b3ece13983865f58268023b0817c95` |
 | `xyzyr-grid-power` | `GRID_POWER_PRICE_GENERAL` | `#200` `mining-power`, `#194` `resources-agriculture` | [`GET /grid-price`](https://xyzyr-grid-power.justsayit10000.workers.dev/grid-price?node_or_zone=NP15&interval_start=2026-12-17T06:00:00Z) | CAISO OASIS ZIP (`DecompressionStream`), Energy-Charts, Frankfurter ECB | `0x80ebaa6e0de90308fc5d8bd16bc3ff03416af23a268076ab16a883408faabf67` |
 | `xyzyr-route-eta` | `ROUTE_ETA_GENERAL` | `#199` `autonomous-systems`, `#203` `consumer-automation` | [`GET /eta`](https://xyzyr-route-eta.justsayit10000.workers.dev/eta?origin=Chicago+Loop&destination=O%27Hare+Airport) | Komoot Photon + OSM Nominatim co-locality + OSRM | `0xc17a3b9b330695a1fc34d4fa5d4d535cc2e77ef71e42a771ee172e23d45fe10e` |
-| `xyzyr-macro-econ` | `MACRO_ECONOMIC_INDICATOR_GENERAL` | `#191` `institutional-markets`, `#201` `asset-management` | [`GET /macro`](https://xyzyr-macro-econ.justsayit10000.workers.dev/macro?indicator=unemployment+rate&country=USA&year=2023) | World Bank Open Data API v2 | `0x6816b3ce97a5bb7bdac7ed0bd45a7c8adc59b8732ad1d5abd4cf0db5468420ad` |
+| `xyzyr-macro-econ` | `MACRO_ECONOMIC_INDICATOR_GENERAL` | `#191` `institutional-markets`, `#201` `asset-management` | [`GET /macro`](https://xyzyr-macro-econ.justsayit10000.workers.dev/macro?indicator=unemployment+rate&country=USA&year=2023) | World Bank Open Data API v2 | `0xb44aba02fa9c290e863c274a9edcd5b7e9541612be2d2352d8b262fc3af1515e` |
 | `xyzyr-eth-validator` | `VALIDATOR_PERFORMANCE_VERIFY_GENERAL` | `#189` `exchange`, `#202` `web3-defi` | [`GET /validator`](https://xyzyr-eth-validator.justsayit10000.workers.dev/validator?validator_index=412903) | Ethereum Beacon REST (`ethereum-beacon-api.publicnode.com`, `lodestar-mainnet.chainsafe.io`) | `0x49d7c5caa28bbde14c9ec715d1bc39c6e4a11c91c27f193ec53f852a7229903f` |
 | `xyzyr-usgs-sensor` | `SENSOR_TELEMETRY_VERIFY_GENERAL` | `#199` `autonomous-systems`, `#194` `resources-agriculture`, `#268` `science-engineering` | [`GET /sensor`](https://xyzyr-usgs-sensor.justsayit10000.workers.dev/sensor?sensor=USGS+01646500&metric=streamflow) | USGS Water Data OGC API + NWIS, NOAA NWS/METAR, NOAA NDBC buoys | `0x6fcda0eccb6a0835875d31c91b70172edb0fc1eaefc661300a8b917c8863b618` |
 
@@ -69,6 +69,36 @@ See [`adapters/README.md`](adapters/README.md) and [`adapters/artifacts/README.m
 ## Track 03 — Evaluation Pool Material (`330` Rows + `1` Unblocking `truth_source`)
 
 Raw evaluation pool items stay locally under gitignored [`private_eval_material/`](eval_material/MANIFEST.json) per Telegraph's `CONTRIBUTING.md`. Every batch passes `train_adapter --check-data` cleanly (`100%` unique negatives, `0.0%` holdout leak, balanced length `50.0%–54.5%`), plus [`MALWARE_DETECTION_HASH_circl.yaml`](eval_material/truth_sources/MALWARE_DETECTION_HASH_circl.yaml) (`sha256: 0xe1db769ad2778e67f5515dffe1dfd126821587c2ed1ee093123a956ae7c17ce8`) unblocks `MALWARE_DETECTION_HASH` at `2/3` submitters.
+
+---
+
+## Live Season II Part 2 Verification & Registrations (Ethereum Sepolia)
+
+- **Anjoman Payout / Account Address:** `0x7dA66ca0D44B08f11C03dA324915A3a4316c949b`
+- **Sepolia Script Registrar:** `0x18B3EE5bb303b54D1E6e43Ae733E688c3f1A5aA0` (`feeAddress` = `0x7dA66ca0D44B08f11C03dA324915A3a4316c949b`)
+- **MCP Usage Evidence:** [`docs/MCP_EVIDENCE.md`](docs/MCP_EVIDENCE.md) (`@telegraphprotocol/telegraph-protocol-mcp` v`2.4.3`, `telegraph_account`, `telegraph_intent`, and live paid `telegraph_ask` queries settled in epoch `220`)
+
+### Registered Miners (Track 01)
+
+| ID | Slug | Intent | Live Worker Endpoint | Sepolia TX |
+| --- | --- | --- | --- | --- |
+| `6483` | `xyzyr-btc-hashprice` | `MINING_HASHPRICE_VERIFY_GENERAL` | `https://xyzyr-btc-hashprice.justsayit10000.workers.dev/hashprice` | `0xd23fa2b896623dbef2956f555fd40082d1bb42ef9979cf927b41a11dd3dbacce` |
+| `6484` | `xyzyr-grid-power` | `GRID_POWER_PRICE_GENERAL` | `https://xyzyr-grid-power.justsayit10000.workers.dev/grid-price` | `0xa7d6f7480f683b0d6116da673f063ae714658621ac74f5eeba3ad027715a0968` |
+| `6485` | `xyzyr-route-eta` | `ROUTE_ETA_GENERAL` | `https://xyzyr-route-eta.justsayit10000.workers.dev/eta` | `0x0411b392d6c0def6ba628ec372ebd63e9135cea462999e863df602dd31fae8ad` |
+| `6486` | `xyzyr-macro-econ` | `MACRO_ECONOMIC_INDICATOR_GENERAL` | `https://xyzyr-macro-econ.justsayit10000.workers.dev/macro` | `0x07ff3d1b7ae8fcf46df3d38f42892ca1fb5e4c2bff06d07a7397aaa115273441` (`updateMiner`: `0x3a67114dcea37cfaf202c812b3883dc6f3b243cc88b122c6c61e122493f9141c`) |
+| `6487` | `xyzyr-eth-validator` | `VALIDATOR_PERFORMANCE_VERIFY_GENERAL` | `https://xyzyr-eth-validator.justsayit10000.workers.dev/validator` | `0xd7162ea79a73bb54a3bf641cd3f80b4b99226f5d3a07c7028a96f92f83d31c77` |
+| `6488` | `xyzyr-usgs-sensor` | `SENSOR_TELEMETRY_VERIFY_GENERAL` | `https://xyzyr-usgs-sensor.justsayit10000.workers.dev/sensor` | `0xe9bc9c2eb88f1fb2fcf35808fff2752191a61115df965632994a6614a13301f4` |
+
+### Registered Evaluator Adapters (Track 02)
+
+| ID | Intent | Runnable Endpoint (`POST /runnable`) | Static Package (`wasmUrl`) | Sepolia TX |
+| --- | --- | --- | --- | --- |
+| `1589` | `CODE_PATCH_VERIFY` | `https://adapter-cpv-production.up.railway.app/runnable` | `https://xyzyr-adapter-pkgs.justsayit10000.workers.dev/CODE_PATCH_VERIFY.safetensors` | `0x3ce9d3bf5279dd8fd25958b146ceeeb7259bdbd8acf4977428153430ac589615` |
+| `1590` | `MACRO_ECONOMIC_INDICATOR` | `https://adapter-macro-production.up.railway.app/runnable` | `https://xyzyr-adapter-pkgs.justsayit10000.workers.dev/MACRO_ECONOMIC_INDICATOR.safetensors` | `0x587e630943d1b198380d215d44cf7df19fdf75e5426ae24078ccad14880a0670` |
+
+### Uploaded Evaluation Pool Material (Track 03)
+
+- **Live `devnode` Status (`GET /api/evalpool/submissions/mine`):** `163` `admitted` rows across `7` intents (`55` `CODE_PATCH_VERIFY_GENERAL`, `48` `MACRO_ECONOMIC_INDICATOR_GENERAL`, `36` `TRAVEL_DISRUPTION_GENERAL`, `12` `CARRIER_SERVICEABILITY_GENERAL`, `10` `DELIVERY_WINDOW_VERIFY_GENERAL`, `1` `MINING_HASHPRICE_VERIFY_GENERAL`, `1` `MALWARE_DETECTION_HASH` `truth_source`). Raw pairs remain private/local (zero raw rows published).
 
 ---
 
