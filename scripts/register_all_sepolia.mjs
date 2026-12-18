@@ -50,7 +50,7 @@ const MINERS = [
   {
     slug: "xyzyr-macro-econ",
     yamlUrl: "https://raw.githubusercontent.com/XYZyrAI/telegraph-season2-part2/main/miners/macro-econ/miner.yaml",
-    yamlHash: "0x6816b3ce97a5bb7bdac7ed0bd45a7c8adc59b8732ad1d5abd4cf0db5468420ad",
+    yamlHash: "0xb44aba02fa9c290e863c274a9edcd5b7e9541612be2d2352d8b262fc3af1515e",
     minPriceUsdc: 10000n,
     supportedIntents: ["MACRO_ECONOMIC_INDICATOR_GENERAL"],
   },

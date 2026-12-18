@@ -40,17 +40,7 @@ endpoints:
           - name: indicator
             type: string
             intents: [MACRO_ECONOMIC_INDICATOR_GENERAL]
-            description: "Macroeconomic indicator name."
-            accepted_fields:
-              - value: unemployment rate
-                intents: [MACRO_ECONOMIC_INDICATOR_GENERAL]
-                description: "Unemployment rate (% of total labor force, World Bank SL.UEM.TOTL.ZS)."
-              - value: inflation
-                intents: [MACRO_ECONOMIC_INDICATOR_GENERAL]
-                description: "Consumer price inflation, annual % (World Bank FP.CPI.TOTL.ZG)."
-              - value: gdp growth
-                intents: [MACRO_ECONOMIC_INDICATOR_GENERAL]
-                description: "Annual GDP growth % (World Bank NY.GDP.MKTP.KD.ZG)."
+            description: "Macroeconomic indicator name: 'unemployment rate' (World Bank SL.UEM.TOTL.ZS), 'inflation' (FP.CPI.TOTL.ZG), or 'gdp growth' (NY.GDP.MKTP.KD.ZG)."
           - name: country
             type: string
             intents: [MACRO_ECONOMIC_INDICATOR_GENERAL]
