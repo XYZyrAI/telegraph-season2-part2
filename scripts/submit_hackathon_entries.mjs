@@ -37,7 +37,8 @@ const MINER_ENTRIES = [
     liveUrl: "https://xyzyr-btc-hashprice.justsayit10000.workers.dev/hashprice?block_height=870000",
     missions: ["mining-and-power"],
     details: {
-      pairs: ["MINING_HASHPRICE_VERIFY_GENERAL"],
+      pairs: "xyzyr-btc-hashprice -> MINING_HASHPRICE_VERIFY_GENERAL",
+      mcp: `Tested via @telegraphprotocol/telegraph-protocol-mcp v2.4.3 on Sepolia (telegraph_intent MINING_HASHPRICE_VERIFY_GENERAL + live paid telegraph_ask queries settled in epoch 220; receipts 0xedb2bc6f... $0.01 & 0x99824163... $0.02): ${MCP_EVIDENCE_URL}`,
       consumption: `Live MCP queries executed via @telegraphprotocol/telegraph-protocol-mcp v2.4.3 on Sepolia (${MCP_EVIDENCE_URL}); epoch 220 receipts recorded.`,
     },
     howToRun: `GET https://xyzyr-btc-hashprice.justsayit10000.workers.dev/hashprice?block_height=870000 (or omit block_height for chain tip). Local tests: git clone ${REPO_URL} && npm install && npm test && npm run test:live.`,
@@ -51,7 +52,8 @@ const MINER_ENTRIES = [
     liveUrl: "https://xyzyr-grid-power.justsayit10000.workers.dev/grid-price?node_or_zone=NP15&interval_start=2026-12-17T06:00:00Z",
     missions: ["mining-and-power", "resources-and-agriculture"],
     details: {
-      pairs: ["GRID_POWER_PRICE_GENERAL"],
+      pairs: "xyzyr-grid-power -> GRID_POWER_PRICE_GENERAL",
+      mcp: `Tested via @telegraphprotocol/telegraph-protocol-mcp v2.4.3 on Sepolia (live paid telegraph_ask queries settled in epoch 220; receipts 0xedb2bc6f... $0.01 & 0x99824163... $0.02): ${MCP_EVIDENCE_URL}`,
       consumption: `Live MCP queries executed via @telegraphprotocol/telegraph-protocol-mcp v2.4.3 on Sepolia (${MCP_EVIDENCE_URL}); epoch 220 receipts recorded.`,
     },
     howToRun: `GET https://xyzyr-grid-power.justsayit10000.workers.dev/grid-price?node_or_zone=NP15&interval_start=2026-12-17T06:00:00Z (also supports DE-LU, FR, ES). Local tests: npm test && npm run test:live.`,
@@ -65,7 +67,8 @@ const MINER_ENTRIES = [
     liveUrl: "https://xyzyr-route-eta.justsayit10000.workers.dev/eta?origin=Chicago+Loop&destination=O%27Hare+Airport",
     missions: ["autonomous-systems", "consumer-automation"],
     details: {
-      pairs: ["ROUTE_ETA_GENERAL"],
+      pairs: "xyzyr-route-eta -> ROUTE_ETA_GENERAL",
+      mcp: `Verified ROUTE_ETA_GENERAL via @telegraphprotocol/telegraph-protocol-mcp v2.4.3 on Sepolia (receipt 0x99824163e4a8cd3a6c249bd0ee8fdffd6ee6bb582e88af5f9fbcddecf72659fb, $0.02, epoch 220): ${MCP_EVIDENCE_URL}`,
       consumption: `Verified ROUTE_ETA_GENERAL via @telegraphprotocol/telegraph-protocol-mcp v2.4.3 (receipt 0x99824163e4a8cd3a6c249bd0ee8fdffd6ee6bb582e88af5f9fbcddecf72659fb, $0.02, epoch 220): ${MCP_EVIDENCE_URL}.`,
     },
     howToRun: `GET https://xyzyr-route-eta.justsayit10000.workers.dev/eta?origin=Chicago+Loop&destination=O%27Hare+Airport. Local tests: npm test && npm run test:live.`,
@@ -79,7 +82,8 @@ const MINER_ENTRIES = [
     liveUrl: "https://xyzyr-macro-econ.justsayit10000.workers.dev/macro?indicator=unemployment+rate&country=USA&year=2023",
     missions: ["institutional-markets", "asset-management"],
     details: {
-      pairs: ["MACRO_ECONOMIC_INDICATOR_GENERAL"],
+      pairs: "xyzyr-macro-econ -> MACRO_ECONOMIC_INDICATOR_GENERAL",
+      mcp: `Verified MACRO_ECONOMIC_INDICATOR_GENERAL via @telegraphprotocol/telegraph-protocol-mcp v2.4.3 on Sepolia (receipt 0xedb2bc6ffdc1bbc76738974516eabf4edfeeb64aee5ea86abc1de500c441fdaa, $0.01, epoch 220): ${MCP_EVIDENCE_URL}`,
       consumption: `Verified MACRO_ECONOMIC_INDICATOR_GENERAL via @telegraphprotocol/telegraph-protocol-mcp v2.4.3 (receipt 0xedb2bc6ffdc1bbc76738974516eabf4edfeeb64aee5ea86abc1de500c441fdaa, $0.01, epoch 220): ${MCP_EVIDENCE_URL}.`,
     },
     howToRun: `GET https://xyzyr-macro-econ.justsayit10000.workers.dev/macro?indicator=unemployment+rate&country=USA&year=2023. Local tests: npm test && npm run test:live.`,
@@ -93,7 +97,8 @@ const MINER_ENTRIES = [
     liveUrl: "https://xyzyr-eth-validator.justsayit10000.workers.dev/validator?validator_index=412903",
     missions: ["exchange", "web3-defi"],
     details: {
-      pairs: ["VALIDATOR_PERFORMANCE_VERIFY_GENERAL"],
+      pairs: "xyzyr-eth-validator -> VALIDATOR_PERFORMANCE_VERIFY_GENERAL",
+      mcp: `Tested via @telegraphprotocol/telegraph-protocol-mcp v2.4.3 on Sepolia (live paid telegraph_ask queries settled in epoch 220; receipts 0xedb2bc6f... $0.01 & 0x99824163... $0.02): ${MCP_EVIDENCE_URL}`,
       consumption: `Live MCP queries executed via @telegraphprotocol/telegraph-protocol-mcp v2.4.3 on Sepolia (${MCP_EVIDENCE_URL}); epoch 220 receipts recorded.`,
     },
     howToRun: `GET https://xyzyr-eth-validator.justsayit10000.workers.dev/validator?validator_index=412903 (accepts index or 0x pubkey). Local tests: npm test && npm run test:live.`,
@@ -107,7 +112,8 @@ const MINER_ENTRIES = [
     liveUrl: "https://xyzyr-usgs-sensor.justsayit10000.workers.dev/sensor?sensor=USGS+01646500&metric=streamflow",
     missions: ["autonomous-systems", "resources-and-agriculture"],
     details: {
-      pairs: ["SENSOR_TELEMETRY_VERIFY_GENERAL"],
+      pairs: "xyzyr-usgs-sensor -> SENSOR_TELEMETRY_VERIFY_GENERAL",
+      mcp: `Tested via @telegraphprotocol/telegraph-protocol-mcp v2.4.3 on Sepolia (live paid telegraph_ask queries settled in epoch 220; receipts 0xedb2bc6f... $0.01 & 0x99824163... $0.02): ${MCP_EVIDENCE_URL}`,
       consumption: `Live MCP queries executed via @telegraphprotocol/telegraph-protocol-mcp v2.4.3 on Sepolia (${MCP_EVIDENCE_URL}); epoch 220 receipts recorded.`,
     },
     howToRun: `GET https://xyzyr-usgs-sensor.justsayit10000.workers.dev/sensor?sensor=USGS+01646500&metric=streamflow (supports USGS gauges, NOAA NWS stations, NDBC buoys). Local tests: npm test && npm run test:live.`,
@@ -127,6 +133,7 @@ const ADAPTER_ENTRIES = [
       intent: "CODE_PATCH_VERIFY",
       version: "1.0.0",
       baseline: "MiniCheck-DeBERTa-v3-Large Foundation (89/120 = 74.17% on unseen held-out split; this lora-v2 adapter achieves 120/120 = 100.0%, +31 pairs).",
+      mcp: `Verified via @telegraphprotocol/telegraph-protocol-mcp v2.4.3 on Sepolia (live paid telegraph_ask queries settled in epoch 220; receipts 0xedb2bc6f... $0.01 & 0x99824163... $0.02): ${MCP_EVIDENCE_URL}`,
     },
     howToRun: `POST https://adapter-cpv-production.up.railway.app/runnable with Telegraph adapterexec payload, or inspect adapters/artifacts/ in ${REPO_URL}. Static package SHA/Keccak256: 0x1c6e437b4f67d191f9faa6a6b720d918b29a1c4bca37f8088dd5009fec4fda0e.`,
     evidence: `Sepolia registerWasm TX: 0x3ce9d3bf5279dd8fd25958b146ceeeb7259bdbd8acf4977428153430ac589615 (registrationId 1589, feeAddress ${ANJOMAN_ACCOUNT}). Passes --check-data (700 pairs; len 50.4%, BoW 53.4%), unseen held-out 120/120 (100%) vs Foundation 89/120 (74.17%), bit-exact x2 remote /runnable (3.750486 vs -6.566244, +10.31673 margin). MCP proof: ${MCP_EVIDENCE_URL}.`,
@@ -142,6 +149,7 @@ const ADAPTER_ENTRIES = [
       intent: "MACRO_ECONOMIC_INDICATOR",
       version: "1.0.0",
       baseline: "MiniCheck-DeBERTa-v3-Large Foundation (76/90 = 84.44% on unseen held-out split; this lora-v2 adapter achieves 90/90 = 100.0%, +14 pairs).",
+      mcp: `Verified MACRO_ECONOMIC_INDICATOR_GENERAL via @telegraphprotocol/telegraph-protocol-mcp v2.4.3 on Sepolia (receipt 0xedb2bc6ffdc1bbc76738974516eabf4edfeeb64aee5ea86abc1de500c441fdaa, $0.01, epoch 220): ${MCP_EVIDENCE_URL}`,
     },
     howToRun: `POST https://adapter-macro-production.up.railway.app/runnable with Telegraph adapterexec payload, or inspect adapters/artifacts/ in ${REPO_URL}. Static package Keccak256: 0x63f8821228e1ad31c235fa7247d2ce34211f4951fa3cf5c8286a48ec952725fa.`,
     evidence: `Sepolia registerWasm TX: 0x587e630943d1b198380d215d44cf7df19fdf75e5426ae24078ccad14880a0670 (registrationId 1590, feeAddress ${ANJOMAN_ACCOUNT}). Passes --check-data (650 pairs; len 51.5%, BoW 48.2%), unseen held-out 90/90 (100%) vs Foundation 76/90 (84.44%), bit-exact x2 remote /runnable (5.476408 vs -5.933205, +11.409613 margin). MCP proof: ${MCP_EVIDENCE_URL}.`,
@@ -202,7 +210,7 @@ async function postWithRateLimit(url, bodyObj, label) {
 
 async function signSubmitMessage(account, track, item) {
   const message = [
-    "Telegraph Hackathon S2",
+    "Telegraph Hackathon S2P2",
     "Action: submit",
     `Track: ${track}`,
     `Item: ${item}`,
@@ -321,7 +329,7 @@ async function submitEvalRows(account) {
 
 async function listEntries(account) {
   const message = [
-    "Telegraph Hackathon S2",
+    "Telegraph Hackathon S2P2",
     "Action: list",
     `Issued: ${new Date().toISOString()}`,
   ].join("\n");

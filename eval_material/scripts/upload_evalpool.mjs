@@ -129,7 +129,7 @@ async function main() {
     const anjomanAccount = args.account || account.address;
     for (const rowHash of rowHashes) {
       const hm = [
-        "Telegraph Hackathon S2",
+        "Telegraph Hackathon S2P2",
         "Action: submit",
         "Track: EVAL",
         `Item: ${rowHash}`,
