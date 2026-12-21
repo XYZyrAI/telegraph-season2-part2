@@ -1,0 +1,29 @@
+{
+  "intent": "ONCHAIN_TX_LOOKUP",
+  "package": "/mnt/c/Users/PC/.gemini/antigravity/scratch/BuildingCryptoBounties/work/telegraph-season2-part2/adapters/packages_v2/ONCHAIN_TX_LOOKUP.safetensors",
+  "bytes": 3162928,
+  "sha256": "f01246635e8bedcd4ed2b5c47b769dd3ccd4492ddd5851a2a986e55624d6224f",
+  "keccak256": "0x2dc9293ad1c241359ecd5547ebb609915dcaef04aa5331a5a7692c62fd179227",
+  "meta": {
+    "abi": "lora-v2",
+    "format_version": "2",
+    "class": "judgment",
+    "intent": "ONCHAIN_TX_LOOKUP",
+    "rank": "8",
+    "alpha": "16.0",
+    "max_tokens": "512",
+    "foundation_hash": "ec915083f2861de46875bfafee1a9c93070d81d71a91cb22689a4adb4705b726",
+    "tokenizer_hash": "8bfb874b90f3b3ea9481289bf351eef77462f0935f526ea107f53789708cc5d4"
+  },
+  "adapterexec": {
+    "bit_exact_repeats": 2,
+    "identity_hashes_verified": true,
+    "input_root": "911c352c5c35ebe34ce04a5400d81b62e8971f855dfebe026084ff60d4e852ca",
+    "chosen_u32": 1081718250,
+    "chosen_f32": 3.901728,
+    "rejected_u32": 3233716399,
+    "rejected_f32": -5.956138,
+    "margin": 9.857866,
+    "ordered_correctly": true
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "CODE_PATCH_VERIFY": {
+    "foundation": {
+      "wins": 40,
+      "n": 41,
+      "acc": 0.9756,
+      "mean_margin": 2.907,
+      "fails": [
+        {
+          "tag": "json_complete_vs_wrong_field",
+          "c": 1.468,
+          "r": 2.759,
+          "diff": -1.291
+        }
+      ]
+    },
+    "adapter_v2": {
+      "wins": 40,
+      "n": 41,
+      "acc": 0.9756,
+      "mean_margin": 5.255,
+      "fails": [
+        {
+          "tag": "json_complete_vs_wrong_field",
+          "c": 0.914,
+          "r": 2.872,
+          "diff": -1.958
+        }
+      ]
+    },
+    "delta_vs_foundation": 0,
+    "no_regression": true
+  },
+  "CONTRACT_OBLIGATION_AUDIT": {
+    "foundation": {
+      "wins": 12,
+      "n": 12,
+      "acc": 1.0,
+      "mean_margin": 5.541,
+      "fails": []
+    },
+    "adapter_v2": {
+      "wins": 12,
+      "n": 12,
+      "acc": 1.0,
+      "mean_margin": 4.991,
+      "fails": []
+    },
+    "delta_vs_foundation": 0,
+    "no_regression": true
+  },
+  "ONCHAIN_TX_LOOKUP": {
+    "foundation": {
+      "wins": 8,
+      "n": 8,
+      "acc": 1.0,
+      "mean_margin": 2.795,
+      "fails": []
+    },
+    "adapter_v2": {
+      "wins": 8,
+      "n": 8,
+      "acc": 1.0,
+      "mean_margin": 2.841,
+      "fails": []
+    },
+    "delta_vs_foundation": 0,
+    "no_regression": true
+  },
+  "EVENT_OUTCOME_RESOLUTION": {
+    "foundation": {
+      "wins": 8,
+      "n": 8,
+      "acc": 1.0,
+      "mean_margin": 5.102,
+      "fails": []
+    },
+    "adapter_v2": {
+      "wins": 8,
+      "n": 8,
+      "acc": 1.0,
+      "mean_margin": 7.083,
+      "fails": []
+    },
+    "delta_vs_foundation": 0,
+    "no_regression": true
+  },
+  "FINANCIAL_DATA": {
+    "foundation": {
+      "wins": 8,
+      "n": 8,
+      "acc": 1.0,
+      "mean_margin": 2.481,
+      "fails": []
+    },
+    "adapter_v2": {
+      "wins": 7,
+      "n": 8,
+      "acc": 0.875,
+      "mean_margin": 5.332,
+      "fails": [
+        {
+          "tag": "fin_market_cap_unit",
+          "c": 2.972,
+          "r": 3.845,
+          "diff": -0.872
+        }
+      ]
+    },
+    "delta_vs_foundation": -1,
+    "no_regression": false
+  }
+}
