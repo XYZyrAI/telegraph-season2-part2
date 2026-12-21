@@ -4,9 +4,10 @@ slug: xyzyr-btc-hashprice
 protocol: generic
 name: XYZyrAI Bitcoin Hashprice Oracle
 description: >
-  Deterministic Bitcoin proof-of-work hashprice miner computed from live block
-  reward, transaction fees, difficulty, and BTC/USD price via mempool.space
-  with blockstream.info fallback. Returns exact sats/PH/s/day and USD/PH/s/day.
+  Deterministic Bitcoin proof-of-work hashprice miner computed from exact block
+  subsidy, transaction fees, difficulty, and historical or live BTC/USD price via
+  mempool.space with blockstream.info fallback. Returns exact sats/PH/s/day,
+  USD/PH/s/day, implied EH/s hashrate, formula, and auditable summary.
 base_url: https://xyzyr-btc-hashprice.justsayit10000.workers.dev
 
 auth:
@@ -30,39 +31,52 @@ endpoints:
     external_path: /hashprice
     method: GET
     description: >
-      Compute exact Bitcoin hashprice in satoshis per PH/s per day and USD per
-      PH/s per day at a requested block height (or latest chain tip if omitted).
+      Compute exact Bitcoin single-block gross expected hashprice in satoshis per
+      PH/s per day and USD per PH/s per day at a requested block height (e.g.
+      870000), ISO date (2024-11-12), or latest chain tip. Accepts block_height,
+      height, block, date, or query.
     intents: [MINING_HASHPRICE_VERIFY_GENERAL]
     params:
       query:
         optional:
           - name: block_height
-            type: integer
+            type: string
             intents: [MINING_HASHPRICE_VERIFY_GENERAL]
-            description: "Bitcoin block height (integer 0 to 100000000). Omit or pass 'latest' for current chain tip."
+            description: "Exact Bitcoin mainnet block height integer (0 to 100000000), ISO date (YYYY-MM-DD), or 'latest' for current chain tip."
 
 input_schema:
   type: object
   properties:
     block_height:
-      type: integer
-      minimum: 0
-      maximum: 100000000
-      description: Bitcoin block height to compute hashprice at.
+      type: string
+      description: Bitcoin block height integer (0-100000000), ISO date, or 'latest'.
 
 output_schema:
   type: object
   properties:
+    status:
+      type: string
+      enum: [ok, unavailable]
+    verdict:
+      type: string
+    confidence:
+      type: number
     hashprice_sats_per_ph_day:
-      type: number
-    hashprice_usd_per_ph_day:
-      type: number
-    hashrate_eh_s:
       type: number
     block_height:
       type: integer
+    hashrate_eh_s:
+      type: number
+    hashprice_usd_per_ph_day:
+      type: ["number", "null"]
     difficulty:
       type: number
+    block_reward_sats:
+      type: integer
+    summary:
+      type: string
+    source:
+      type: string
 
 intent_mapping:
   MINING_HASHPRICE_VERIFY_GENERAL:
@@ -70,7 +84,7 @@ intent_mapping:
     input:
       block_height:
         from: block_height
-        how: "Bitcoin block height integer; omit if asking for current/latest hashprice."
+        how: "Exact Bitcoin mainnet block height digits (e.g. 870000), ISO date (YYYY-MM-DD), or 'latest' for current/today."
     output:
       hashprice_sats_per_ph_day:
         path: hashprice_sats_per_ph_day
@@ -86,7 +100,8 @@ intent_mapping:
 
 semantics:
   signal_mapping:
-    label_field: hashprice_sats_per_ph_day
-    reason_field: source
+    confidence_field: confidence
+    label_field: summary
+    reason_field: summary
   supported_intents:
     - MINING_HASHPRICE_VERIFY_GENERAL

@@ -4,9 +4,11 @@ slug: xyzyr-route-eta
 protocol: generic
 name: XYZyrAI Driving Route ETA Oracle
 description: >
-  Keyless road-network driving ETA oracle combining OpenStreetMap Nominatim and
-  Komoot Photon geocoding with OSRM car routing. Returns exact driving time in
-  seconds and distance in kilometers between arbitrary addresses or coordinates.
+  Keyless worldwide road-network driving ETA oracle combining OpenStreetMap
+  Nominatim (importance and country/state-aware ranking) and Komoot Photon
+  geocoding with OSRM car routing and FOSSGIS OSRM fallback. Returns exact
+  driving duration in whole seconds, distance in kilometers, resolved
+  coordinates, and a factual summary. No live traffic.
 base_url: https://xyzyr-route-eta.justsayit10000.workers.dev
 
 auth:
@@ -30,8 +32,10 @@ endpoints:
     external_path: /eta
     method: GET
     description: >
-      Compute driving duration in whole seconds and distance between an origin
-      and destination (place name, street address, or lat,lon coordinates).
+      Compute car driving duration in whole seconds and distance in kilometers
+      between an origin and destination (place name, city with country, street
+      address, landmark, or decimal coordinates). Accepts origin/destination
+      (plus aliases from/to, start/end, or query). No live traffic.
     intents: [ROUTE_ETA_GENERAL]
     params:
       query:
@@ -39,11 +43,11 @@ endpoints:
           - name: origin
             type: string
             intents: [ROUTE_ETA_GENERAL]
-            description: "Origin address, landmark, city, or 'lat,lon' decimal coordinates."
+            description: "Origin address, landmark, city (optionally with country), or 'lat,lon' decimal coordinates."
           - name: destination
             type: string
             intents: [ROUTE_ETA_GENERAL]
-            description: "Destination address, landmark, city, or 'lat,lon' decimal coordinates."
+            description: "Destination address, landmark, city (optionally with country), or 'lat,lon' decimal coordinates."
 
 input_schema:
   type: object
@@ -51,22 +55,38 @@ input_schema:
   properties:
     origin:
       type: string
-      description: Start point address or coordinates.
+      description: Start point address, city, or coordinates.
     destination:
       type: string
-      description: End point address or coordinates.
+      description: End point address, city, or coordinates.
 
 output_schema:
   type: object
   properties:
+    status:
+      type: string
+      enum: [ok, unavailable]
+    verdict:
+      type: string
+    confidence:
+      type: number
     duration:
       type: integer
-      description: Driving time in seconds.
+      description: Driving time in whole seconds.
+    duration_minutes:
+      type: number
     distance_km:
       type: number
     from_coords:
       type: string
     to_coords:
+      type: string
+    unit:
+      type: string
+      enum: [seconds]
+    summary:
+      type: string
+    source:
       type: string
 
 intent_mapping:
@@ -75,8 +95,10 @@ intent_mapping:
     input:
       origin:
         from: origin
+        how: "The start of the route as named; if coordinates are given, write 'latitude,longitude'."
       destination:
         from: destination
+        how: "The end of the route as named; if coordinates are given, write 'latitude,longitude'."
     output:
       duration:
         path: duration
@@ -84,7 +106,8 @@ intent_mapping:
 
 semantics:
   signal_mapping:
-    label_field: duration
-    reason_field: source
+    confidence_field: confidence
+    label_field: summary
+    reason_field: summary
   supported_intents:
     - ROUTE_ETA_GENERAL
