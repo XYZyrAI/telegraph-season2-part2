@@ -4,10 +4,13 @@ slug: xyzyr-grid-power
 protocol: generic
 name: XYZyrAI Grid Power Price Oracle
 description: >
-  Live wholesale electricity LMP miner backed by CAISO OASIS PRC_LMP
-  (NP15, SP15, ZP26, DLAP_PGAE, DLAP_SCE, DLAP_SDGE, and exact operator node IDs)
-  plus European day-ahead bidding zones via Fraunhofer Energy-Charts with ECB
-  Frankfurter EUR/USD conversion. Never fabricates missing settlement hours.
+  Live wholesale electricity LMP oracle covering CAISO day-ahead and real-time
+  (NP15, SP15, ZP26, DLAP_PGAE, DLAP_SCE, DLAP_SDGE, and exact operator node IDs),
+  ERCOT (HB_HOUSTON, HB_NORTH, HB_SOUTH, HB_WEST), MISO hubs, and European
+  day-ahead bidding zones (DE-LU, AT, NL, ES, FI, EE, LV, LT, SE1-4, NO1-5,
+  DK1-2). Uses Kardashev Labs LMP API with DryOS CAISO DAM and CAISO OASIS
+  fallbacks, plus native European feeds (aWATTar, EnergyZero, REE Spain Spot,
+  Elering NPS, Spot-Hinta, Energy-Charts) with EUR/USD conversion.
 base_url: https://xyzyr-grid-power.justsayit10000.workers.dev
 
 auth:
@@ -32,8 +35,11 @@ endpoints:
     method: GET
     description: >
       Fetch exact day-ahead or real-time wholesale electricity price in USD/MWh
-      for a CAISO node/hub (NP15, SP15, ZP26, TH_NP15_GEN-APND) or European bidding
-      zone (DE-LU, FR, NL, FI, etc.) at the requested UTC settlement hour.
+      for a CAISO node/hub (NP15, SP15, ZP26, TH_NP15_GEN-APND), ERCOT hub
+      (HB_HOUSTON, HB_NORTH, HB_SOUTH, HB_WEST), MISO hub (INDIANA.HUB), or
+      European bidding zone (DE-LU, AT, NL, ES, FI, EE, LV, LT, SE1-4, NO1-5,
+      DK1-2) at the requested UTC settlement hour. Accepts ISO 8601 timestamps
+      with Z or offsets, YYYY-MM-DD, or omitted for latest.
     intents: [GRID_POWER_PRICE_GENERAL]
     params:
       query:
@@ -41,12 +47,16 @@ endpoints:
           - name: node_or_zone
             type: string
             intents: [GRID_POWER_PRICE_GENERAL]
-            description: "Pricing node or bidding zone (e.g. TH_NP15_GEN-APND, NP15, SP15, ZP26, DLAP_PGAE-APND, DE-LU, FR)."
+            description: "Pricing node or bidding zone (e.g. TH_NP15_GEN-APND, NP15, SP15, ZP26, HB_HOUSTON, INDIANA.HUB, DE-LU, AT, NL, ES, FI, EE)."
         optional:
           - name: interval_start
             type: string
             intents: [GRID_POWER_PRICE_GENERAL]
-            description: "UTC ISO-8601 start of the settlement hour (e.g. 2026-12-17T06:00:00Z). Omit for latest available hour."
+            description: "UTC ISO-8601 start of the settlement hour (e.g. 2026-12-17T06:00:00Z or 2026-12-16T22:00:00-08:00), YYYY-MM-DD, or omit for latest available hour."
+          - name: market
+            type: string
+            intents: [GRID_POWER_PRICE_GENERAL]
+            description: "Optional market run: DAM (day-ahead, default) or RTM (real-time)."
 
 input_schema:
   type: object
@@ -57,11 +67,21 @@ input_schema:
       description: Pricing node or bidding zone.
     interval_start:
       type: string
-      description: UTC ISO-8601 settlement hour start.
+      description: ISO-8601 settlement hour start or YYYY-MM-DD.
+    market:
+      type: string
+      description: DAM (day-ahead) or RTM (real-time).
 
 output_schema:
   type: object
   properties:
+    status:
+      type: string
+      enum: [ok, unavailable]
+    verdict:
+      type: string
+    confidence:
+      type: number
     lmp_usd_per_mwh:
       type: number
     node_or_zone:
@@ -72,6 +92,10 @@ output_schema:
       type: string
     currency:
       type: string
+    summary:
+      type: string
+    source:
+      type: string
 
 intent_mapping:
   GRID_POWER_PRICE_GENERAL:
@@ -79,9 +103,11 @@ intent_mapping:
     input:
       node_or_zone:
         from: node_or_zone
+        how: "Grid node or bidding zone (e.g. NP15, TH_NP15_GEN-APND, SP15, ZP26, HB_HOUSTON, DE-LU, AT, NL, ES, FI)."
       interval_start:
         from: interval_start
         time_format: rfc3339
+        how: "Settlement hour start as RFC3339 UTC timestamp with Z (e.g. 2026-12-17T06:00:00Z) or YYYY-MM-DD."
     output:
       lmp_usd_per_mwh:
         path: lmp_usd_per_mwh
@@ -97,7 +123,8 @@ intent_mapping:
 
 semantics:
   signal_mapping:
-    label_field: lmp_usd_per_mwh
-    reason_field: source
+    confidence_field: confidence
+    label_field: summary
+    reason_field: summary
   supported_intents:
     - GRID_POWER_PRICE_GENERAL
