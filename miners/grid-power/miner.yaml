@@ -4,19 +4,20 @@ slug: xyzyr-grid-power
 protocol: generic
 name: XYZyrAI Grid Power Price Oracle
 description: >
-  Live wholesale electricity LMP oracle covering CAISO day-ahead and real-time
-  (NP15, SP15, ZP26, DLAP_PGAE, DLAP_SCE, DLAP_SDGE, and exact operator node IDs),
-  ERCOT (HB_HOUSTON, HB_NORTH, HB_SOUTH, HB_WEST), MISO hubs, and European
-  day-ahead bidding zones (DE-LU, AT, NL, ES, FI, EE, LV, LT, SE1-4, NO1-5,
-  DK1-2). Uses Kardashev Labs LMP API with DryOS CAISO DAM and CAISO OASIS
-  fallbacks, plus native European feeds (aWATTar, EnergyZero, REE Spain Spot,
-  Elering NPS, Spot-Hinta, Energy-Charts) with EUR/USD conversion.
+  Live wholesale electricity LMP and spot oracle covering all 7 US ISOs in
+  day-ahead and real-time markets (CAISO NP15/SP15/ZP26/DLAPs, ERCOT HB_HOUSTON
+  and hubs/zones, NYISO zones incl. N.Y.C./CAPITL/WEST, PJM WESTERN HUB/RTO,
+  MISO hubs, ISO-NE zones/.H.INTERNAL_HUB, SPP SPPNORTH_HUB/SPPSOUTH_HUB),
+  Great Britain (Elexon BMRS Market Index), and European day-ahead bidding zones
+  (DE-LU, AT, NL, ES, FI, EE, LV, LT, SE1-4, NO1-5, DK1-2) with exact USD/MWh,
+  price components, daily range, and multi-source fallbacks (DryOS, Kardashev
+  Labs, CAISO OASIS, aWATTar, EnergyZero, REE Spain Spot, Elering NPS, Spot-Hinta).
 base_url: https://xyzyr-grid-power.justsayit10000.workers.dev
 
 auth:
   type: none
 
-rate_limit_per_sec: 2
+rate_limit_per_sec: 4
 cache_ttl_sec: 60
 circuit_threshold: 5
 circuit_cooldown_seconds: 30
@@ -26,48 +27,71 @@ docs:
 
 errors:
   message_path: error
-  status_path: status
-  success_values: ["ok"]
 
 endpoints:
   - path: /grid-price
     external_path: /grid-price
     method: GET
     description: >
-      Fetch exact day-ahead or real-time wholesale electricity price in USD/MWh
-      for a CAISO node/hub (NP15, SP15, ZP26, TH_NP15_GEN-APND), ERCOT hub
-      (HB_HOUSTON, HB_NORTH, HB_SOUTH, HB_WEST), MISO hub (INDIANA.HUB), or
-      European bidding zone (DE-LU, AT, NL, ES, FI, EE, LV, LT, SE1-4, NO1-5,
-      DK1-2) at the requested UTC settlement hour. Accepts ISO 8601 timestamps
-      with Z or offsets, YYYY-MM-DD, or omitted for latest.
+      Fetch exact day-ahead, real-time, or spot wholesale electricity price in
+      USD/MWh across CAISO, ERCOT, NYISO, PJM, MISO, ISO-NE, SPP, GB (Elexon),
+      and European bidding zones (DE-LU, AT, NL, ES, FI, EE, LV, LT, SE1-4,
+      NO1-5, DK1-2). Send the full request verbatim as question along with
+      node_or_zone, interval_start, region, or market when known.
     intents: [GRID_POWER_PRICE_GENERAL]
     params:
       query:
-        required:
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: "The complete request in plain language, copied verbatim even when other parameters are filled."
+          - name: query
+            type: string
+            intents: ["*"]
+            description: "Alias of question: the complete request, verbatim."
+          - name: prompt
+            type: string
+            intents: ["*"]
+            description: "Alias of question: the complete request, verbatim."
           - name: node_or_zone
             type: string
-            intents: [GRID_POWER_PRICE_GENERAL]
-            description: "Pricing node or bidding zone (e.g. TH_NP15_GEN-APND, NP15, SP15, ZP26, HB_HOUSTON, INDIANA.HUB, DE-LU, AT, NL, ES, FI, EE)."
-        optional:
+            intents: ["*"]
+            description: "Pricing node, hub, or bidding zone (e.g. NP15, TH_NP15_GEN-APND, DLAP_PGAE-APND, HB_HOUSTON, N.Y.C., WESTERN HUB, INDIANA.HUB, .H.INTERNAL_HUB, SPPNORTH_HUB, GB, DE-LU, AT, NL, ES, FI)."
           - name: interval_start
             type: string
-            intents: [GRID_POWER_PRICE_GENERAL]
-            description: "UTC ISO-8601 start of the settlement hour (e.g. 2026-12-17T06:00:00Z or 2026-12-16T22:00:00-08:00), YYYY-MM-DD, or omit for latest available hour."
+            intents: ["*"]
+            description: "UTC ISO-8601 start of the settlement interval (e.g. 2026-12-17T06:00:00Z or 2026-12-16T22:00:00-08:00), YYYY-MM-DD, or omit for latest available interval."
+          - name: region
+            type: string
+            intents: ["*"]
+            description: "Optional grid operator or region hint (CAISO, ERCOT, NYISO, PJM, MISO, ISO-NE, SPP, GB, EU)."
           - name: market
             type: string
-            intents: [GRID_POWER_PRICE_GENERAL]
+            intents: ["*"]
             description: "Optional market run: DAM (day-ahead, default) or RTM (real-time)."
 
 input_schema:
   type: object
-  required: [node_or_zone]
   properties:
+    question:
+      type: string
+      description: Full natural-language request, verbatim.
+    query:
+      type: string
+      description: Alias of question.
+    prompt:
+      type: string
+      description: Alias of question.
     node_or_zone:
       type: string
-      description: Pricing node or bidding zone.
+      description: Pricing node, hub, or bidding zone.
     interval_start:
       type: string
-      description: ISO-8601 settlement hour start or YYYY-MM-DD.
+      description: ISO-8601 settlement interval start or YYYY-MM-DD.
+    region:
+      type: string
+      description: Grid operator or region hint.
     market:
       type: string
       description: DAM (day-ahead) or RTM (real-time).
@@ -75,16 +99,13 @@ input_schema:
 output_schema:
   type: object
   properties:
-    status:
-      type: string
-      enum: [ok, unavailable]
-    verdict:
-      type: string
-    confidence:
-      type: number
     lmp_usd_per_mwh:
       type: number
+    price_per_mwh:
+      type: number
     node_or_zone:
+      type: string
+    grid_region:
       type: string
     market:
       type: string
@@ -92,39 +113,29 @@ output_schema:
       type: string
     currency:
       type: string
+    day_average_mwh:
+      type: ["number", "null"]
+    peak_mwh:
+      type: ["number", "null"]
+    offpeak_mwh:
+      type: ["number", "null"]
+    verdict:
+      type: string
+    reason:
+      type: string
     summary:
       type: string
+    answer:
+      type: string
+    confidence:
+      type: number
     source:
       type: string
 
-intent_mapping:
-  GRID_POWER_PRICE_GENERAL:
-    endpoint: /grid-price
-    input:
-      node_or_zone:
-        from: node_or_zone
-        how: "Grid node or bidding zone (e.g. NP15, TH_NP15_GEN-APND, SP15, ZP26, HB_HOUSTON, DE-LU, AT, NL, ES, FI)."
-      interval_start:
-        from: interval_start
-        time_format: rfc3339
-        how: "Settlement hour start as RFC3339 UTC timestamp with Z (e.g. 2026-12-17T06:00:00Z) or YYYY-MM-DD."
-    output:
-      lmp_usd_per_mwh:
-        path: lmp_usd_per_mwh
-        unit: USD per MWh
-      node_or_zone:
-        path: node_or_zone
-      market:
-        path: market
-      interval_start:
-        path: interval_start
-      currency:
-        path: currency
-
 semantics:
   signal_mapping:
+    label_field: verdict
+    reason_field: reason
     confidence_field: confidence
-    label_field: summary
-    reason_field: summary
   supported_intents:
     - GRID_POWER_PRICE_GENERAL
