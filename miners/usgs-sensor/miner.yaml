@@ -4,15 +4,19 @@ slug: xyzyr-usgs-sensor
 protocol: generic
 name: XYZyrAI Publisher-Backed Sensor Telemetry Oracle
 description: >
-  Keyless real-time environmental and hydrological sensor telemetry miner backed
-  by USGS Water Data OGC API & NWIS, NOAA NWS / METAR observations, and NOAA
-  NDBC marine buoys. Preserves native units and exact observation timestamps.
+  Keyless real-time environmental, coastal, hydrological, and IoT sensor
+  telemetry verifier backed by USGS Water Data OGC API & NWIS, NOAA NWS /
+  global ICAO METAR, NOAA NDBC marine buoys, NOAA CO-OPS tides,
+  Sensor.Community air quality, WSV PEGELONLINE, USGS Earthquakes, and
+  Open-Meteo, plus deterministic statistical verification for inline telemetry
+  reading arrays (mean, median, stddev, min, max, out-of-bounds, z-score
+  outliers, flatline detection).
 base_url: https://xyzyr-usgs-sensor.justsayit10000.workers.dev
 
 auth:
   type: none
 
-rate_limit_per_sec: 2
+rate_limit_per_sec: 4
 cache_ttl_sec: 60
 circuit_threshold: 5
 circuit_cooldown_seconds: 30
@@ -22,38 +26,75 @@ docs:
 
 errors:
   message_path: error
-  status_path: ok
-  success_values: ["true"]
 
 endpoints:
   - path: /sensor
     external_path: /sensor
     method: GET
     description: >
-      Retrieve live verified sensor telemetry (value, native unit, ISO-8601 observed_at)
-      from an explicitly identified USGS site (e.g. USGS 01646500), NWS station (e.g. KJFK),
-      or NOAA NDBC buoy (e.g. NDBC 41029).
+      Verify live sensor telemetry (USGS site, NWS/ICAO METAR station, NOAA
+      NDBC buoy, NOAA CO-OPS tide station, Sensor.Community ID, PEGELONLINE,
+      USGS earthquake, or lat,lon coordinates) OR statistically verify inline
+      telemetry readings against operating bounds. Send the full request in
+      question and/or sensor and metric. Returns sensor, metric, value, unit,
+      observed_at, verdict, confidence, summary, and reason.
     intents: [SENSOR_TELEMETRY_VERIFY_GENERAL]
     params:
       query:
-        required:
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: "Complete natural-language request verbatim (including sensor ID, metric, or pasted readings and bounds)."
+          - name: query
+            type: string
+            intents: ["*"]
+            description: "Alias of question: complete request text verbatim."
+          - name: prompt
+            type: string
+            intents: ["*"]
+            description: "Alias of question: complete request text verbatim."
           - name: sensor
             type: string
-            intents: [SENSOR_TELEMETRY_VERIFY_GENERAL]
-            description: "Publisher sensor ID: e.g. 'USGS 01646500', 'NWS KJFK', or 'NDBC 41029'."
+            intents: ["*"]
+            description: "Publisher sensor ID: e.g. 'USGS 01646500', 'NWS station KSEA', 'EGLL', 'NDBC 41029', 'CO-OPS 8518750', 'Sensor.Community 141', 'PEGELONLINE BONN', or 'lat,lon'."
           - name: metric
             type: string
-            intents: [SENSOR_TELEMETRY_VERIFY_GENERAL]
-            description: "Quantity to read: streamflow, gage height, water temperature, wind speed, barometric pressure, or wave height."
+            intents: ["*"]
+            description: "Quantity to read: streamflow, gage height, water level, water temperature, air temperature, wind speed, barometric pressure, humidity, wave height, pm2.5, pm10, or magnitude."
+          - name: readings
+            type: string
+            intents: ["*"]
+            description: "Optional inline numeric telemetry reading array for deterministic anomaly/bounds verification."
+          - name: threshold
+            type: string
+            intents: ["*"]
+            description: "Optional operating range or threshold (e.g. 'range 18-26')."
 
 input_schema:
   type: object
-  required: [sensor, metric]
   properties:
+    question:
+      type: string
+      description: "Complete natural-language request verbatim."
+    query:
+      type: string
+      description: "Alias of question."
+    prompt:
+      type: string
+      description: "Alias of question."
     sensor:
       type: string
+      description: "Public sensor/station/buoy identifier or lat,lon coordinates."
     metric:
       type: string
+      description: "Measured quantity to retrieve."
+    readings:
+      type: string
+      description: "Inline telemetry series for statistical verification."
+    threshold:
+      type: string
+      description: "Expected operating range or threshold."
 
 output_schema:
   type: object
@@ -68,30 +109,25 @@ output_schema:
       type: string
     observed_at:
       type: string
-
-intent_mapping:
-  SENSOR_TELEMETRY_VERIFY_GENERAL:
-    endpoint: /sensor
-    input:
-      sensor:
-        from: sensor
-      metric:
-        from: metric
-    output:
-      sensor:
-        path: sensor
-      metric:
-        path: metric
-      value:
-        path: value
-      unit:
-        path: unit
-      observed_at:
-        path: observed_at
+    verdict:
+      type: string
+    confidence:
+      type: number
+    summary:
+      type: string
+    reason:
+      type: string
+    answer:
+      type: string
+    source:
+      type: string
+    ok:
+      type: boolean
 
 semantics:
   signal_mapping:
-    label_field: value
-    reason_field: source
+    label_field: verdict
+    reason_field: reason
+    confidence_field: confidence
   supported_intents:
     - SENSOR_TELEMETRY_VERIFY_GENERAL
