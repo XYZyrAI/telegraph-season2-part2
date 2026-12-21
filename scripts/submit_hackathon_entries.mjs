@@ -165,6 +165,14 @@ const EVAL_MISSIONS = {
   TRAVEL_DISRUPTION_GENERAL: ["consumer-automation"],
   CARRIER_SERVICEABILITY_GENERAL: ["consumer-automation"],
   DELIVERY_WINDOW_VERIFY_GENERAL: ["consumer-automation"],
+  VULNERABILITY_TRIAGE_GENERAL: ["model-economy"],
+  VALIDATOR_PERFORMANCE_VERIFY_GENERAL: ["exchange", "web3-defi"],
+  CONTRACT_OBLIGATION_AUDIT_GENERAL: ["institutional-markets", "asset-management"],
+  RETURN_POLICY_VERIFY_GENERAL: ["consumer-automation"],
+  FARE_RULE_VERIFY_GENERAL: ["consumer-automation"],
+  CREDIT_SCORE_VERIFY_GENERAL: ["institutional-markets", "asset-management"],
+  CLOUD_RESOURCE_USAGE_GENERAL: ["mining-and-power", "model-economy"],
+  COMMERCE_PURCHASE_VERIFY_GENERAL: ["consumer-automation"],
 };
 
 function loadPrivateKey() {
@@ -279,6 +287,15 @@ async function submitEvalRows(account) {
   const rows = (mine.rows || []).filter((r) => r.status !== "rejected");
   console.log(`Found ${rows.length} non-rejected evalpool rows for ${account.address}`);
 
+  const preListed = await listEntries(account);
+  const existingKeys = new Set();
+  if (Array.isArray(preListed.body)) {
+    for (const x of preListed.body) {
+      if ((x.track || "").toUpperCase() === "EVAL" && x.itemKey) existingKeys.add(x.itemKey);
+    }
+  }
+  console.log(`Already submitted on Anjoman (EVAL): ${existingKeys.size}`);
+
   const summary = {
     totalEligible: rows.length,
     submitted: 0,
@@ -296,6 +313,12 @@ async function submitEvalRows(account) {
     }
     summary.byIntent[intent].total++;
 
+    if (existingKeys.has(r.row_hash)) {
+      summary.alreadySubmitted++;
+      summary.byIntent[intent].alreadySubmitted++;
+      continue;
+    }
+
     const { message, signature } = await signSubmitMessage(account, "EVAL", r.row_hash);
     const payload = {
       message,
@@ -304,6 +327,9 @@ async function submitEvalRows(account) {
       projectName: `XYZyrAI ${intent} Eval Material`,
       githubUrl: REPO_URL,
       missions: EVAL_MISSIONS[intent] || ["model-economy"],
+      details: {
+        mcp: `Verified via @telegraphprotocol/telegraph-protocol-mcp v2.4.3 on Sepolia (live paid telegraph_ask queries settled in epoch 220; receipts 0xedb2bc6f... $0.01 & 0x99824163... $0.02): ${MCP_EVIDENCE_URL}`,
+      },
     };
     const resp = await postWithRateLimit(`${BACKEND}/hackathon/signed/eval-submissions`, payload, `EVAL ${intent} #${i + 1}`);
     if (resp.status === 409) {

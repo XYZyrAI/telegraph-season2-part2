@@ -1,5 +1,9 @@
 {
-  "total_preference_pairs": 330,
+  "total_preference_pairs": 785,
+  "v1_preference_pairs": 330,
+  "v1_eligible_on_devnode": 162,
+  "v2_boost_preference_pairs": 455,
+  "v2_boost_attested_public_api": 130,
   "truth_sources": 1,
   "batches": [
     {
@@ -59,6 +63,138 @@
       "row_count": 55,
       "provenance_disclosure": "synthetic",
       "local_private_file": "private_eval_material/DELIVERY_WINDOW_VERIFY_GENERAL.jsonl"
+    }
+  ],
+  "boost_v2_batches": [
+    {
+      "intent_id": "MACRO_ECONOMIC_INDICATOR_GENERAL",
+      "missions": [
+        "institutional-markets",
+        "asset-management",
+        "mining-power"
+      ],
+      "row_count": 45,
+      "attested_public_api_rows": 45,
+      "provenance_disclosure": "public_api (api.worldbank.org 12 fresh indicators 2019-2024)",
+      "local_private_file": "private_eval_material/MACRO_ECONOMIC_INDICATOR_GENERAL_boost_v2.jsonl"
+    },
+    {
+      "intent_id": "MINING_HASHPRICE_VERIFY_GENERAL",
+      "missions": [
+        "mining-power"
+      ],
+      "row_count": 40,
+      "attested_public_api_rows": 40,
+      "provenance_disclosure": "public_api (mempool.space blocks 2018-2026)",
+      "local_private_file": "private_eval_material/MINING_HASHPRICE_VERIFY_GENERAL_boost_v2.jsonl"
+    },
+    {
+      "intent_id": "VULNERABILITY_TRIAGE_GENERAL",
+      "missions": [
+        "security-ops",
+        "model-economy"
+      ],
+      "row_count": 45,
+      "attested_public_api_rows": 45,
+      "provenance_disclosure": "public_api (cveawg.mitre.org real CVEs + CVSS)",
+      "local_private_file": "private_eval_material/VULNERABILITY_TRIAGE_GENERAL_boost_v2.jsonl"
+    },
+    {
+      "intent_id": "CODE_PATCH_VERIFY_GENERAL",
+      "missions": [
+        "model-economy",
+        "science-engineering"
+      ],
+      "row_count": 45,
+      "attested_public_api_rows": 0,
+      "provenance_disclosure": "synthetic (inline CI exit/test logs, 9 languages)",
+      "local_private_file": "private_eval_material/CODE_PATCH_VERIFY_GENERAL_boost_v2.jsonl"
+    },
+    {
+      "intent_id": "VALIDATOR_PERFORMANCE_VERIFY_GENERAL",
+      "missions": [
+        "staking-infra",
+        "institutional-markets"
+      ],
+      "row_count": 45,
+      "attested_public_api_rows": 0,
+      "provenance_disclosure": "synthetic (multi-chain PoS attestation/slashing audits)",
+      "local_private_file": "private_eval_material/VALIDATOR_PERFORMANCE_VERIFY_GENERAL_boost_v2.jsonl"
+    },
+    {
+      "intent_id": "CONTRACT_OBLIGATION_AUDIT_GENERAL",
+      "missions": [
+        "business-commerce",
+        "institutional-markets"
+      ],
+      "row_count": 45,
+      "attested_public_api_rows": 0,
+      "provenance_disclosure": "synthetic (inline MSA/SLA/DPA/NDA/loan clauses)",
+      "local_private_file": "private_eval_material/CONTRACT_OBLIGATION_AUDIT_GENERAL_boost_v2.jsonl"
+    },
+    {
+      "intent_id": "RETURN_POLICY_VERIFY_GENERAL",
+      "missions": [
+        "consumer-automation",
+        "business-commerce"
+      ],
+      "row_count": 35,
+      "attested_public_api_rows": 0,
+      "provenance_disclosure": "synthetic (inline retail return policy & RMA decisions)",
+      "local_private_file": "private_eval_material/RETURN_POLICY_VERIFY_GENERAL_boost_v2.jsonl"
+    },
+    {
+      "intent_id": "FARE_RULE_VERIFY_GENERAL",
+      "missions": [
+        "consumer-automation"
+      ],
+      "row_count": 35,
+      "attested_public_api_rows": 0,
+      "provenance_disclosure": "synthetic (inline air/rail ticket fare & fee rules)",
+      "local_private_file": "private_eval_material/FARE_RULE_VERIFY_GENERAL_boost_v2.jsonl"
+    },
+    {
+      "intent_id": "CREDIT_SCORE_VERIFY_GENERAL",
+      "missions": [
+        "institutional-markets",
+        "consumer-automation"
+      ],
+      "row_count": 30,
+      "attested_public_api_rows": 0,
+      "provenance_disclosure": "synthetic (FICO/Vantage underwriting DTI benchmarks)",
+      "local_private_file": "private_eval_material/CREDIT_SCORE_VERIFY_GENERAL_boost_v2.jsonl"
+    },
+    {
+      "intent_id": "CLOUD_RESOURCE_USAGE_GENERAL",
+      "missions": [
+        "cloud-infra",
+        "science-engineering"
+      ],
+      "row_count": 35,
+      "attested_public_api_rows": 0,
+      "provenance_disclosure": "synthetic (k8s/VM CPU/OOM/VRAM/IOPS saturation)",
+      "local_private_file": "private_eval_material/CLOUD_RESOURCE_USAGE_GENERAL_boost_v2.jsonl"
+    },
+    {
+      "intent_id": "TRAVEL_DISRUPTION_GENERAL",
+      "missions": [
+        "consumer-automation"
+      ],
+      "row_count": 25,
+      "attested_public_api_rows": 0,
+      "provenance_disclosure": "synthetic (airport/rail ops advisories)",
+      "local_private_file": "private_eval_material/TRAVEL_DISRUPTION_GENERAL_boost_v2.jsonl"
+    },
+    {
+      "intent_id": "COMMERCE_PURCHASE_VERIFY_GENERAL",
+      "missions": [
+        "business-commerce",
+        "consumer-automation"
+      ],
+      "row_count": 30,
+      "attested_public_api_rows": 0,
+      "provenance_disclosure": "synthetic (invoice vs payment-auth tie-out)",
+      "local_private_file": "private_eval_material/COMMERCE_PURCHASE_VERIFY_GENERAL_boost_v2.jsonl"
     }
   ]
 }
