@@ -4,17 +4,19 @@ slug: xyzyr-route-eta
 protocol: generic
 name: XYZyrAI Driving Route ETA Oracle
 description: >
-  Keyless worldwide road-network driving ETA oracle combining OpenStreetMap
-  Nominatim (importance and country/state-aware ranking) and Komoot Photon
-  geocoding with OSRM car routing and FOSSGIS OSRM fallback. Returns exact
-  driving duration in whole seconds, distance in kilometers, resolved
-  coordinates, and a factual summary. No live traffic.
+  Keyless worldwide road-network ETA and distance oracle combining ArcGIS World
+  Geocoding, OpenStreetMap Nominatim, Komoot Photon, and Open-Meteo geocoding
+  (with IATA airport expansion and ambiguous-landmark co-location) and OSRM /
+  FOSSGIS OSRM routing for driving, walking, and cycling. Returns exact duration
+  in whole seconds, minutes, hours, distance in km and miles, resolved
+  coordinates, and a clear caveat that OSRM reports free-flow travel times
+  without live traffic.
 base_url: https://xyzyr-route-eta.justsayit10000.workers.dev
 
 auth:
   type: none
 
-rate_limit_per_sec: 1
+rate_limit_per_sec: 2
 cache_ttl_sec: 60
 circuit_threshold: 5
 circuit_cooldown_seconds: 30
@@ -24,59 +26,88 @@ docs:
 
 errors:
   message_path: error
-  status_path: status
-  success_values: ["ok"]
 
 endpoints:
   - path: /eta
     external_path: /eta
     method: GET
     description: >
-      Compute car driving duration in whole seconds and distance in kilometers
-      between an origin and destination (place name, city with country, street
-      address, landmark, or decimal coordinates). Accepts origin/destination
-      (plus aliases from/to, start/end, or query). No live traffic.
+      Compute point-to-point driving, walking, or cycling duration in whole
+      seconds (plus minutes, hours, km, and miles) between origin and destination
+      (place name, IATA airport code, street address, landmark, or decimal
+      coordinates). Send the full request verbatim as question along with origin
+      and destination when known. Free-flow routing, no live traffic.
     intents: [ROUTE_ETA_GENERAL]
     params:
       query:
-        required:
+        optional:
+          - name: question
+            type: string
+            intents: ["*"]
+            description: "The complete natural-language request, copied verbatim even when origin and destination are filled."
+          - name: query
+            type: string
+            intents: ["*"]
+            description: "Alias of question: complete request verbatim."
+          - name: prompt
+            type: string
+            intents: ["*"]
+            description: "Alias of question: complete request verbatim."
           - name: origin
             type: string
-            intents: [ROUTE_ETA_GENERAL]
-            description: "Origin address, landmark, city (optionally with country), or 'lat,lon' decimal coordinates."
+            intents: ["*"]
+            description: "Start city, address, IATA airport code (e.g. ORD, JFK, LHR, CDG), landmark, or decimal coordinates."
           - name: destination
             type: string
-            intents: [ROUTE_ETA_GENERAL]
-            description: "Destination address, landmark, city (optionally with country), or 'lat,lon' decimal coordinates."
+            intents: ["*"]
+            description: "End city, address, IATA airport code, landmark, or decimal coordinates."
+          - name: mode
+            type: string
+            intents: ["*"]
+            description: "Travel mode: driving (default), walking, or cycling."
 
 input_schema:
   type: object
-  required: [origin, destination]
   properties:
+    question:
+      type: string
+      description: Full natural-language request, verbatim.
+    query:
+      type: string
+      description: Alias of question.
+    prompt:
+      type: string
+      description: Alias of question.
     origin:
       type: string
-      description: Start point address, city, or coordinates.
+      description: Start city, address, airport code, landmark, or coordinates.
     destination:
       type: string
-      description: End point address, city, or coordinates.
+      description: End city, address, airport code, landmark, or coordinates.
+    mode:
+      type: string
+      description: driving (default), walking, or cycling.
 
 output_schema:
   type: object
   properties:
-    status:
-      type: string
-      enum: [ok, unavailable]
-    verdict:
-      type: string
-    confidence:
-      type: number
     duration:
       type: integer
-      description: Driving time in whole seconds.
+      description: Travel duration in whole seconds.
     duration_minutes:
       type: number
+    duration_human:
+      type: string
     distance_km:
       type: number
+    distance_miles:
+      type: number
+    mode:
+      type: string
+    origin:
+      type: string
+    destination:
+      type: string
     from_coords:
       type: string
     to_coords:
@@ -84,30 +115,23 @@ output_schema:
     unit:
       type: string
       enum: [seconds]
+    verdict:
+      type: string
+    reason:
+      type: string
     summary:
       type: string
+    answer:
+      type: string
+    confidence:
+      type: number
     source:
       type: string
 
-intent_mapping:
-  ROUTE_ETA_GENERAL:
-    endpoint: /eta
-    input:
-      origin:
-        from: origin
-        how: "The start of the route as named; if coordinates are given, write 'latitude,longitude'."
-      destination:
-        from: destination
-        how: "The end of the route as named; if coordinates are given, write 'latitude,longitude'."
-    output:
-      duration:
-        path: duration
-        unit: seconds
-
 semantics:
   signal_mapping:
+    label_field: verdict
+    reason_field: reason
     confidence_field: confidence
-    label_field: summary
-    reason_field: summary
   supported_intents:
     - ROUTE_ETA_GENERAL
