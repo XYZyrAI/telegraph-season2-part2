@@ -128,6 +128,21 @@ output_schema:
     source:
       type: string
 
+intent_mapping:
+  ROUTE_ETA_GENERAL:
+    endpoint: /eta
+    input:
+      origin:
+        from: origin
+        how: "The start of the route as named; if coordinates are given, write 'latitude,longitude'."
+      destination:
+        from: destination
+        how: "The end of the route as named; if coordinates are given, write 'latitude,longitude'."
+    output:
+      duration:
+        path: duration
+        unit: seconds
+
 semantics:
   signal_mapping:
     label_field: verdict
