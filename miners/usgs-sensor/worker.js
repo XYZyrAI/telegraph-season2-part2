@@ -1,29 +1,28 @@
 /**
  * xyzyr-usgs-sensor — Publisher-Backed Sensor Telemetry Miner (SENSOR_TELEMETRY_VERIFY_GENERAL)
- * Keyless live environmental/hydrological/coastal/IoT telemetry verifier supporting:
- *   1. USGS Water Data OGC API & NWIS (streamflow 00060, gage height/water level 00065,
- *      water temp 00010, precipitation 00045, dissolved oxygen 00300, pH 00400, turbidity 63680)
- *   2. NOAA/NWS Station Observations & Global ICAO METAR fallback (api.weather.gov + tgftp.nws.noaa.gov)
- *   3. NOAA NDBC Buoy Real-Time Data (scans past MM rows for latest valid reading)
- *   4. NOAA CO-OPS Tides & Currents (water level, air/water temp, wind, pressure)
- *   5. Sensor.Community (PM2.5, PM10, temperature, humidity, pressure)
- *   6. German WSV PEGELONLINE (river water level)
- *   7. USGS Earthquake GeoJSON feed (latest seismic event / magnitude)
- *   8. Open-Meteo (lat,lon coordinates or station fallback)
- *   9. Deterministic inline telemetry verification (mean, median, stddev, min, max,
- *      out-of-bounds breach count, z-score outliers, stuck-sensor flatline detection)
+ * v3.0.0 — Precision grading edition:
+ *   - Strict metric fidelity (NEVER substitutes a different physical quantity on missing channel)
+ *   - Rich human-readable summary/reason/answer leading with exact value, unit, site name,
+ *     observation timestamp, heartbeat age, quality/approval flag, unit conversions, and source URL
+ *   - Full multi-parameter USGS NWIS health & telemetry reads (+ OGC API fallback)
+ *   - NOAA NWS + AviationWeather.gov + VATSIM + TGFTP global ICAO METAR chain
+ *   - NOAA NDBC 48-row scan (strict requested column + sibling summary when missing)
+ *   - NOAA CO-OPS tides (m & ft), Sensor.Community (strict channel), PEGELONLINE,
+ *     USGS Earthquakes, Open-Meteo (lat,lon)
+ *   - Clean inline telemetry statistical verifier (strips device IDs, bounds clauses, and timestamps
+ *     before parsing numeric readings; supports GET CSV, GET JSON, POST JSON arrays, and min/max)
  */
 
 const USGS_PARAM_ENTRIES = [
-  { re: /\b(?:water\s*temp(?:erature)?|00010)\b/i, code: "00010", name: "Temperature, water, degrees Celsius" },
-  { re: /\b(?:gage\s*height|gauge\s*height|water\s*level|stage|river\s*height|00065)\b/i, code: "00065", name: "Gage height, feet" },
-  { re: /\b(?:stream\s*flow|discharge|flow(?:\s*rate)?|cfs|00060)\b/i, code: "00060", name: "Discharge, cubic feet per second" },
-  { re: /\b(?:precip(?:itation)?|rain(?:fall)?|00045)\b/i, code: "00045", name: "Precipitation, total, inches" },
-  { re: /\b(?:dissolved\s*oxygen|oxygen|do\b|00300)\b/i, code: "00300", name: "Dissolved oxygen, mg/L" },
-  { re: /\b(?:ph|00400)\b/i, code: "00400", name: "pH, standard units" },
-  { re: /\b(?:turbidity|63680)\b/i, code: "63680", name: "Turbidity, FNU" },
-  { re: /\b(?:conductance|conductivity|00095)\b/i, code: "00095", name: "Specific conductance, uS/cm" },
-  { re: /\b(?:temp(?:erature)?)\b/i, code: "00010", name: "Temperature, water, degrees Celsius" },
+  { re: /\b(?:water\s*temp(?:erature)?|00010)\b/i, code: "00010", label: "Water temperature" },
+  { re: /\b(?:gage\s*height|gauge\s*height|water\s*level|stage|river\s*height|00065)\b/i, code: "00065", label: "Gage height" },
+  { re: /\b(?:stream\s*flow|discharge|flow(?:\s*rate)?|cfs|00060)\b/i, code: "00060", label: "Streamflow" },
+  { re: /\b(?:precip(?:itation)?|rain(?:fall)?|00045)\b/i, code: "00045", label: "Precipitation" },
+  { re: /\b(?:dissolved\s*oxygen|oxygen|\bdo\b|00300)\b/i, code: "00300", label: "Dissolved oxygen" },
+  { re: /\b(?:ph|00400)\b/i, code: "00400", label: "pH" },
+  { re: /\b(?:turbidity|63680)\b/i, code: "63680", label: "Turbidity" },
+  { re: /\b(?:conductance|conductivity|00095)\b/i, code: "00095", label: "Specific conductance" },
+  { re: /\b(?:temp(?:erature)?)\b/i, code: "00010", label: "Water temperature" },
 ];
 
 const USGS_OGC_METRIC = {
@@ -38,28 +37,99 @@ const USGS_OGC_METRIC = {
 };
 
 const NOISE_WORDS = /\b(?:NOAA|NWS|METAR|ICAO|ASOS|NDBC|BUOY|CO-?OPS|USGS|SENSOR\.?COMMUNITY|AIRROHR|PEGELONLINE|PEGEL|STATION|SITE|GAUGE|GAGE|SENSOR|DEVICE|ID|NO|NUMBER|AIRPORT|MARINE)\b/gi;
+const DEFAULT_MAX_AGE_SECONDS = 7200; // 120-minute heartbeat window
 
 function jsonResponse(body, status = 200) {
+  const cc = status === 200 && body?.found !== false ? "public, max-age=30" : "no-store";
   return new Response(JSON.stringify(body, null, 2), {
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
-      "cache-control": "public, max-age=60",
+      "cache-control": cc,
     },
   });
 }
 
+function computeAge(observedAt) {
+  if (!observedAt) return { age_seconds: null, age_minutes: null, heartbeat_fresh: null };
+  const ts = Date.parse(observedAt);
+  if (!Number.isFinite(ts)) return { age_seconds: null, age_minutes: null, heartbeat_fresh: null };
+  const ageSec = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  return {
+    age_seconds: ageSec,
+    age_minutes: Math.round(ageSec / 60),
+    heartbeat_fresh: ageSec <= DEFAULT_MAX_AGE_SECONDS,
+  };
+}
+
+function formatAgeClause(ageInfo) {
+  if (ageInfo.age_minutes === null) return "";
+  const freshText = ageInfo.heartbeat_fresh
+    ? `within the ${DEFAULT_MAX_AGE_SECONDS / 60}-minute heartbeat window`
+    : `older than the ${DEFAULT_MAX_AGE_SECONDS / 60}-minute heartbeat window (stale)`;
+  return `, reported ${ageInfo.age_minutes} min ago (${freshText})`;
+}
+
+function formatUnit(rawUnit) {
+  const u = String(rawUnit || "").replace(/^wmoUnit:/, "").trim();
+  if (u === "km_h-1") return "km/h";
+  if (u === "m_s-1") return "m/s";
+  if (u === "ft^3/s" || u === "ft3/s") return "ft³/s";
+  if (u === "degC") return "°C";
+  if (u === "degF") return "°F";
+  if (u === "percent") return "%";
+  return u || "unknown";
+}
+
+function unitEquivalents(value, unit) {
+  const v = Number(value);
+  if (!Number.isFinite(v)) return "";
+  const u = String(unit || "");
+  if (u === "°C" || u === "degC") return ` (${((v * 9) / 5 + 32).toFixed(1)} °F)`;
+  if (u === "km/h" || u === "km_h-1") {
+    return ` (${(v / 3.6).toFixed(2)} m/s, ${(v / 1.852).toFixed(1)} kt, ${(v / 1.609344).toFixed(1)} mph)`;
+  }
+  if (u === "m/s" || u === "m_s-1") {
+    return ` (${(v * 3.6).toFixed(2)} km/h, ${(v * 1.94384).toFixed(1)} kt, ${(v * 2.23694).toFixed(1)} mph)`;
+  }
+  if (u === "kt") {
+    return ` (${(v * 0.514444).toFixed(2)} m/s, ${(v * 1.852).toFixed(1)} km/h, ${(v * 1.15078).toFixed(1)} mph)`;
+  }
+  if (u === "Pa") return ` (${(v / 100).toFixed(1)} hPa, ${(v / 3386.389).toFixed(2)} inHg)`;
+  if (u === "hPa") return ` (${(v * 100).toFixed(0)} Pa, ${(v / 33.86389).toFixed(2)} inHg)`;
+  if (u.startsWith("m (")) return ` (${(v * 3.28084).toFixed(3)} ft${u.slice(1)})`;
+  return "";
+}
+
 function finalizeResult(obj) {
-  const valueStr = obj.value !== null && obj.value !== undefined ? `${obj.value}${obj.unit ? " " + obj.unit : ""}` : "unavailable";
-  const observedStr = obj.observed_at ? ` at ${obj.observed_at}` : "";
-  const summary = obj.summary || `${obj.sensor}: ${obj.metric} = ${valueStr}${observedStr} (${obj.source}).`;
+  const ageInfo = obj.observed_at ? computeAge(obj.observed_at) : { age_seconds: null, age_minutes: null, heartbeat_fresh: null };
+  const found = obj.found !== undefined ? obj.found : (obj.value !== null && obj.value !== undefined);
+  const prettyUnit = obj.unit ? formatUnit(obj.unit) : null;
+  const eq = obj.value !== null && obj.value !== undefined && prettyUnit ? unitEquivalents(obj.value, prettyUnit) : "";
+  const ageClause = formatAgeClause(ageInfo);
+  const srcUrlClause = obj.source_url ? ` (${obj.source_url})` : "";
+  const qualClause = obj.approval_status ? `, status=${obj.approval_status}` : "";
+  const lead = obj.value !== null && obj.value !== undefined
+    ? `${obj.value}${prettyUnit ? " " + prettyUnit : ""}${eq}. `
+    : "";
+  const summary = obj.summary || (found
+    ? `${lead}${obj.sensor} ${obj.metric}, observed ${obj.observed_at}${ageClause}${qualClause}. Source: ${obj.source}${srcUrlClause}.`
+    : `No matching observation found for ${obj.sensor} (${obj.metric}). Source: ${obj.source}${srcUrlClause}.`);
   return {
     ...obj,
-    verdict: obj.verdict || (obj.ok ? "live_ok" : "insufficient_data"),
-    confidence: obj.confidence ?? (obj.ok ? 0.96 : 0.3),
+    unit: prettyUnit ?? obj.unit ?? null,
+    found,
+    age_seconds: obj.age_seconds ?? ageInfo.age_seconds,
+    heartbeat_fresh: obj.heartbeat_fresh ?? ageInfo.heartbeat_fresh,
+    max_age_seconds: DEFAULT_MAX_AGE_SECONDS,
+    verdict: obj.verdict || (found
+      ? (ageInfo.heartbeat_fresh === false ? "Stale reading reported" : "Reading reported")
+      : "Insufficient data"),
+    confidence: obj.confidence ?? (found ? 0.96 : 0.35),
     summary,
     reason: obj.reason || summary,
     answer: obj.answer || summary,
+    retrieved_at: new Date().toISOString(),
     as_of: new Date().toISOString(),
   };
 }
@@ -131,7 +201,7 @@ export function classifySensor(rawSensor) {
     return { provider: "nws", id: upper };
   }
 
-  throw new Error(`unsupported sensor "${s}"; specify USGS site (e.g. 01646500), NWS/ICAO station (e.g. KJFK, EGLL), NDBC buoy (e.g. 41029), CO-OPS station (e.g. 8518750), Sensor.Community ID, or lat,lon`);
+  throw new Error(`unsupported sensor "${s}"; specify USGS site (e.g. 01646500), NWS/ICAO station (e.g. KJFK, EGLL), NDBC buoy (e.g. 41029), CO-OPS station (e.g. 8518750), Sensor.Community ID, PEGELONLINE station, or lat,lon`);
 }
 
 function extractSensorFromText(text) {
@@ -190,70 +260,144 @@ async function fetchWithRetry(fetchImpl, url, opts = {}, retries = 1, timeoutMs 
   throw lastErr;
 }
 
-function parseUsgsPayload(data, siteId, paramCd, metricRaw) {
-  const feat = data?.features?.[0]?.properties;
-  if (feat && feat.value !== undefined && feat.value !== null && String(feat.value) !== "-999999") {
-    const val = Number(feat.value);
-    if (!Number.isFinite(val)) throw new Error("non-numeric USGS OGC reading");
-    return finalizeResult({
-      sensor: `USGS ${siteId}`,
-      metric: USGS_OGC_METRIC[paramCd] || metricRaw,
-      value: val,
-      unit: feat.unit_of_measure || "unknown",
-      observed_at: new Date(feat.time).toISOString(),
-      approval_status: feat.approval_status || null,
-      source: "USGS Water Data OGC API",
-      ok: true,
-    });
-  }
+function parseNwisAllSeries(data, siteId, requestedParamCd, metricRaw, sourceUrl, isHealthCheck) {
   const seriesList = data?.value?.timeSeries || [];
+  const readings = [];
+  let siteName = siteId;
   for (const series of seriesList) {
+    if (series?.sourceInfo?.siteName) siteName = series.sourceInfo.siteName;
+    const varName = decodeHtmlEntities(series.variable?.variableName || "");
+    const paramCd = series?.variable?.variableCode?.[0]?.value || (varName ? resolveUsgsParam(varName) : "");
     const latest = series?.values?.[0]?.value?.[0];
     if (!latest || latest.value === undefined || String(latest.value) === "-999999") continue;
     const val = Number(latest.value);
     if (!Number.isFinite(val)) continue;
-    return finalizeResult({
-      sensor: `USGS ${siteId} (${series.sourceInfo?.siteName || siteId})`,
-      metric: decodeHtmlEntities(series.variable?.variableName || metricRaw),
+    readings.push({
+      parameter_code: paramCd,
+      metric: varName || paramCd,
       value: val,
-      unit: series.variable?.unit?.unitCode || "unknown",
+      unit: formatUnit(series.variable?.unit?.unitCode || "unknown"),
       observed_at: new Date(latest.dateTime).toISOString(),
       qualifiers: latest.qualifiers || [],
+      approval_status: (latest.qualifiers || []).includes("A") ? "Approved" : "Provisional",
+    });
+  }
+
+  if (readings.length === 0) return null;
+
+  // Pick requested metric strictly; only default to first available on generic health checks
+  let picked = readings.find((r) => r.parameter_code === requestedParamCd);
+  if (!picked && isHealthCheck) {
+    picked = readings.find((r) => r.parameter_code === "00060") || readings[0];
+  }
+  if (!picked) {
+    const avail = readings.map((r) => `${r.metric}: ${r.value} ${r.unit}`).join("; ");
+    return finalizeResult({
+      sensor: `USGS ${siteId} (${siteName})`,
+      metric: USGS_OGC_METRIC[requestedParamCd] || metricRaw,
+      value: null,
+      unit: null,
+      observed_at: readings[0].observed_at,
+      values: readings,
+      found: false,
+      verdict: "Metric not available",
+      confidence: 0.75,
       source: "USGS NWIS Instantaneous Values",
+      source_url: sourceUrl,
+      summary: `USGS ${siteId} (${siteName}) does not report ${USGS_OGC_METRIC[requestedParamCd] || metricRaw} (parameter ${requestedParamCd}). Available live readings at ${readings[0].observed_at}: ${avail}. Source: ${sourceUrl}.`,
       ok: true,
     });
   }
-  throw new Error(`no live USGS observation for site ${siteId} param ${paramCd}`);
+
+  const ageInfo = computeAge(picked.observed_at);
+  const siblings = readings.map((r) => `${r.metric.split(",")[0]} ${r.value} ${r.unit}`).join(", ");
+  const summary = isHealthCheck
+    ? `USGS ${siteId} (${siteName})${formatAgeClause(ageInfo)} (${picked.observed_at}, ${picked.approval_status}): ${siblings}. Source: USGS NWIS (${sourceUrl}). It is ${ageInfo.heartbeat_fresh ? "healthy" : "stale"}.`
+    : `${picked.value} ${picked.unit}. USGS site ${siteId} (${siteName}) ${picked.metric} (parameter ${picked.parameter_code}), observed ${picked.observed_at}${formatAgeClause(ageInfo)}, status=${picked.approval_status}. Other live readings: ${siblings}. Source: USGS NWIS (${sourceUrl}).`;
+
+  return finalizeResult({
+    sensor: `USGS ${siteId} (${siteName})`,
+    metric: picked.metric,
+    value: picked.value,
+    unit: picked.unit,
+    observed_at: picked.observed_at,
+    qualifiers: picked.qualifiers,
+    approval_status: picked.approval_status,
+    values: readings,
+    found: true,
+    verdict: ageInfo.heartbeat_fresh === false ? "Stale reading reported" : (isHealthCheck ? "Healthy — live reading reported" : "Reading reported"),
+    confidence: 0.97,
+    source: "USGS NWIS Instantaneous Values",
+    source_url: sourceUrl,
+    summary,
+    ok: true,
+  });
 }
 
-async function queryUsgs(fetchImpl, siteId, metricRaw) {
+function parseUsgsOgcPayload(data, siteId, paramCd, metricRaw, sourceUrl) {
+  const feat = data?.features?.[0]?.properties;
+  if (feat && feat.value !== undefined && feat.value !== null && String(feat.value) !== "-999999") {
+    const val = Number(feat.value);
+    if (!Number.isFinite(val)) throw new Error("non-numeric USGS OGC reading");
+    const observedAt = new Date(feat.time).toISOString();
+    const ageInfo = computeAge(observedAt);
+    const unit = formatUnit(feat.unit_of_measure || "unknown");
+    const metric = USGS_OGC_METRIC[paramCd] || metricRaw;
+    return finalizeResult({
+      sensor: `USGS ${siteId}`,
+      metric,
+      value: val,
+      unit,
+      observed_at: observedAt,
+      approval_status: feat.approval_status || null,
+      found: true,
+      verdict: ageInfo.heartbeat_fresh === false ? "Stale reading reported" : "Reading reported",
+      confidence: 0.96,
+      source: "USGS Water Data OGC API",
+      source_url: sourceUrl,
+      summary: `${val} ${unit}. USGS site ${siteId} ${metric} (parameter ${paramCd}), observed ${observedAt}${formatAgeClause(ageInfo)}, status=${feat.approval_status || "unknown"}. Source: USGS Water Data OGC API (${sourceUrl}).`,
+      ok: true,
+    });
+  }
+  return null;
+}
+
+async function queryUsgs(fetchImpl, siteId, metricRaw, isHealthCheck = false) {
   const paramCd = resolveUsgsParam(metricRaw);
-  const headers = { accept: "application/json", "user-agent": "xyzyr-usgs-sensor/2.0" };
+  const headers = { accept: "application/json", "user-agent": "xyzyr-usgs-sensor/3.0" };
+  // Primary: NWIS multi-parameter fetch gives full siteName, qualifiers, AND all live sibling readings in 1 call
+  const nwisUrl = `https://waterservices.usgs.gov/nwis/iv/?format=json&sites=${encodeURIComponent(siteId)}&parameterCd=${encodeURIComponent(Array.from(new Set([paramCd, "00060", "00065", "00010", "00095", "00300", "00400", "63680"])).join(","))}`;
   const ogcUrl = `https://api.waterdata.usgs.gov/ogcapi/v1/collections/latest-continuous/items?monitoring_location_id=USGS-${encodeURIComponent(siteId)}&parameter_code=${paramCd}&f=json`;
-  const nwisUrl = `https://waterservices.usgs.gov/nwis/iv/?format=json&sites=${encodeURIComponent(siteId)}&parameterCd=${paramCd}`;
 
   let lastErr;
-  for (const url of [ogcUrl, nwisUrl]) {
-    try {
-      const res = await fetchWithRetry(fetchImpl, url, { headers }, 0, 5000);
-      if (!res.ok) throw new Error(`USGS HTTP ${res.status}`);
-      return parseUsgsPayload(await res.json(), siteId, paramCd, metricRaw);
-    } catch (e) {
-      lastErr = e;
-    }
-  }
-  // Fallback: fetch any of the main hydrological parameters if the requested one isn't installed at this site
   try {
-    const anyUrl = `https://waterservices.usgs.gov/nwis/iv/?format=json&sites=${encodeURIComponent(siteId)}&parameterCd=00060,00065,00010`;
-    const res = await fetchWithRetry(fetchImpl, anyUrl, { headers }, 0, 5000);
-    if (res.ok) return parseUsgsPayload(await res.json(), siteId, paramCd, metricRaw);
-  } catch {
-    // ignore fallback error
+    const res = await fetchWithRetry(fetchImpl, nwisUrl, { headers }, 0, 5000);
+    if (res.ok) {
+      const parsed = parseNwisAllSeries(await res.json(), siteId, paramCd, metricRaw, nwisUrl, isHealthCheck);
+      if (parsed) return parsed;
+    } else {
+      lastErr = new Error(`USGS NWIS HTTP ${res.status}`);
+    }
+  } catch (e) {
+    lastErr = e;
   }
+
+  try {
+    const res = await fetchWithRetry(fetchImpl, ogcUrl, { headers }, 0, 5000);
+    if (res.ok) {
+      const parsed = parseUsgsOgcPayload(await res.json(), siteId, paramCd, metricRaw, ogcUrl);
+      if (parsed) return parsed;
+    } else {
+      lastErr = new Error(`USGS OGC HTTP ${res.status}`);
+    }
+  } catch (e) {
+    lastErr = e;
+  }
+
   throw lastErr || new Error(`no live USGS observation for site ${siteId}`);
 }
 
-function parseMetar(stationId, rawText, metricRaw, sourceLabel = "NOAA NWS METAR") {
+function parseMetar(stationId, rawText, metricRaw, sourceLabel = "NOAA NWS METAR", sourceUrl = null) {
   const lines = String(rawText || "").trim().split(/\r?\n/).filter(Boolean);
   if (lines.length === 0) throw new Error(`invalid METAR for ${stationId}`);
   const stampMatch = lines[0].match(/(\d{4})\/(\d{2})\/(\d{2})\s+(\d{2}):(\d{2})/);
@@ -275,61 +419,61 @@ function parseMetar(stationId, rawText, metricRaw, sourceLabel = "NOAA NWS METAR
   if (m.includes("wind")) {
     const wm = body.match(/\b(?:\d{3}|VRB)(\d{2,3})(?:G\d{2,3})?KT\b/);
     if (wm) {
-      return finalizeResult({ sensor: `METAR ${stationId}`, metric: "windSpeed", value: Number(wm[1]), unit: "kt", observed_at: observedAt, source: sourceLabel, ok: true });
+      return finalizeResult({ sensor: `METAR ${stationId}`, metric: "windSpeed", value: Number(wm[1]), unit: "kt", observed_at: observedAt, source: sourceLabel, source_url: sourceUrl, ok: true });
     }
   }
   if (m.includes("pressure") || m.includes("baro") || m.includes("qnh")) {
     const qnh = body.match(/\bQ(\d{4})\b/);
     if (qnh) {
-      return finalizeResult({ sensor: `METAR ${stationId}`, metric: "barometricPressure", value: Number(qnh[1]), unit: "hPa", observed_at: observedAt, source: sourceLabel, ok: true });
+      return finalizeResult({ sensor: `METAR ${stationId}`, metric: "barometricPressure", value: Number(qnh[1]), unit: "hPa", observed_at: observedAt, source: sourceLabel, source_url: sourceUrl, ok: true });
     }
     const slp = body.match(/\bSLP(\d{3})\b/);
     if (slp) {
       const n = Number(slp[1]);
       const hpa = Number((n < 500 ? 1000 + n / 10 : 900 + n / 10).toFixed(1));
-      return finalizeResult({ sensor: `METAR ${stationId}`, metric: "barometricPressure", value: hpa, unit: "hPa", observed_at: observedAt, source: sourceLabel, ok: true });
+      return finalizeResult({ sensor: `METAR ${stationId}`, metric: "barometricPressure", value: hpa, unit: "hPa", observed_at: observedAt, source: sourceLabel, source_url: sourceUrl, ok: true });
     }
     const alt = body.match(/\bA(\d{4})\b/);
     if (alt) {
-      return finalizeResult({ sensor: `METAR ${stationId}`, metric: "barometricPressure", value: Number((Number(alt[1]) / 100).toFixed(2)), unit: "inHg", observed_at: observedAt, source: sourceLabel, ok: true });
+      return finalizeResult({ sensor: `METAR ${stationId}`, metric: "barometricPressure", value: Number((Number(alt[1]) / 100).toFixed(2)), unit: "inHg", observed_at: observedAt, source: sourceLabel, source_url: sourceUrl, ok: true });
     }
   }
   const tGroup = body.match(/\bRMK\b.*?\bT([01])(\d{3})/);
   if (tGroup) {
     const val = (tGroup[1] === "1" ? -1 : 1) * (Number(tGroup[2]) / 10);
-    return finalizeResult({ sensor: `METAR ${stationId}`, metric: "temperature", value: Number(val.toFixed(1)), unit: "degC", observed_at: observedAt, source: sourceLabel, ok: true });
+    return finalizeResult({ sensor: `METAR ${stationId}`, metric: "temperature", value: Number(val.toFixed(1)), unit: "°C", observed_at: observedAt, source: sourceLabel, source_url: sourceUrl, ok: true });
   }
   const pair = body.match(/\b(M?\d{2})\/(M?\d{2})\b/);
   if (pair) {
     const rawT = pair[1];
     const val = rawT.startsWith("M") ? -Number(rawT.slice(1)) : Number(rawT);
-    return finalizeResult({ sensor: `METAR ${stationId}`, metric: "temperature", value: val, unit: "degC", observed_at: observedAt, source: sourceLabel, ok: true });
+    return finalizeResult({ sensor: `METAR ${stationId}`, metric: "temperature", value: val, unit: "°C", observed_at: observedAt, source: sourceLabel, source_url: sourceUrl, ok: true });
   }
   throw new Error(`METAR observation unavailable for ${stationId}`);
 }
 
-function parseAviationWeatherJson(stationId, arr, metricRaw) {
+function parseAviationWeatherJson(stationId, arr, metricRaw, sourceUrl) {
   const rec = Array.isArray(arr) ? arr[0] : null;
   if (!rec) throw new Error(`no AviationWeather METAR for ${stationId}`);
   const observedAt = rec.reportTime || (rec.obsTime ? new Date(rec.obsTime * 1000).toISOString() : new Date().toISOString());
   const m = String(metricRaw || "temperature").toLowerCase();
   if (m.includes("wind") && Number.isFinite(Number(rec.wspd))) {
-    return finalizeResult({ sensor: `METAR ${stationId}`, metric: "windSpeed", value: Number(rec.wspd), unit: "kt", observed_at: observedAt, source: "NOAA AviationWeather.gov METAR API", ok: true });
+    return finalizeResult({ sensor: `METAR ${stationId}`, metric: "windSpeed", value: Number(rec.wspd), unit: "kt", observed_at: observedAt, source: "NOAA AviationWeather.gov METAR API", source_url: sourceUrl, ok: true });
   }
   if ((m.includes("pressure") || m.includes("baro") || m.includes("qnh")) && Number.isFinite(Number(rec.altim))) {
-    return finalizeResult({ sensor: `METAR ${stationId}`, metric: "barometricPressure", value: Number(rec.altim), unit: "hPa", observed_at: observedAt, source: "NOAA AviationWeather.gov METAR API", ok: true });
+    return finalizeResult({ sensor: `METAR ${stationId}`, metric: "barometricPressure", value: Number(rec.altim), unit: "hPa", observed_at: observedAt, source: "NOAA AviationWeather.gov METAR API", source_url: sourceUrl, ok: true });
   }
   if (m.includes("dew") && Number.isFinite(Number(rec.dewp))) {
-    return finalizeResult({ sensor: `METAR ${stationId}`, metric: "dewpoint", value: Number(rec.dewp), unit: "degC", observed_at: observedAt, source: "NOAA AviationWeather.gov METAR API", ok: true });
+    return finalizeResult({ sensor: `METAR ${stationId}`, metric: "dewpoint", value: Number(rec.dewp), unit: "°C", observed_at: observedAt, source: "NOAA AviationWeather.gov METAR API", source_url: sourceUrl, ok: true });
   }
   if (rec.temp !== undefined && rec.temp !== null && Number.isFinite(Number(rec.temp))) {
-    return finalizeResult({ sensor: `METAR ${stationId}`, metric: "temperature", value: Number(rec.temp), unit: "degC", observed_at: observedAt, source: "NOAA AviationWeather.gov METAR API", ok: true });
+    return finalizeResult({ sensor: `METAR ${stationId}`, metric: "temperature", value: Number(rec.temp), unit: "°C", observed_at: observedAt, source: "NOAA AviationWeather.gov METAR API", source_url: sourceUrl, ok: true });
   }
-  if (rec.rawOb) return parseMetar(stationId, rec.rawOb, metricRaw, "NOAA AviationWeather.gov METAR API");
+  if (rec.rawOb) return parseMetar(stationId, rec.rawOb, metricRaw, "NOAA AviationWeather.gov METAR API", sourceUrl);
   throw new Error(`AviationWeather METAR missing ${metricRaw} for ${stationId}`);
 }
 
-async function queryNws(fetchImpl, stationId, metricRaw) {
+async function queryNws(fetchImpl, stationId, metricRaw, isHealthCheck = false) {
   const isUs = /^[KP][A-Z0-9]{3}$/.test(stationId);
   if (isUs) {
     const apiUrl = `https://api.weather.gov/stations/${encodeURIComponent(stationId)}/observations/latest`;
@@ -340,24 +484,49 @@ async function queryNws(fetchImpl, stationId, metricRaw) {
       if (res.ok) {
         const data = await res.json();
         const p = data?.properties || {};
+        const stationName = p.stationName || stationId;
         const m = String(metricRaw || "temperature").toLowerCase();
 
-        let picked = null;
-        if (m.includes("wind")) picked = { name: "windSpeed", obs: p.windSpeed, fallbackUnit: "km/h" };
-        else if (m.includes("pressure") || m.includes("baro")) picked = { name: "barometricPressure", obs: p.barometricPressure, fallbackUnit: "Pa" };
-        else if (m.includes("humid")) picked = { name: "relativeHumidity", obs: p.relativeHumidity, fallbackUnit: "%" };
-        else if (m.includes("dew")) picked = { name: "dewpoint", obs: p.dewpoint, fallbackUnit: "degC" };
-        else picked = { name: "temperature", obs: p.temperature, fallbackUnit: "degC" };
+        const all = [];
+        for (const [label, obs, fbUnit] of [
+          ["temperature", p.temperature, "°C"],
+          ["relativeHumidity", p.relativeHumidity, "%"],
+          ["windSpeed", p.windSpeed, "km/h"],
+          ["barometricPressure", p.barometricPressure, "Pa"],
+          ["dewpoint", p.dewpoint, "°C"],
+        ]) {
+          if (obs?.value !== null && obs?.value !== undefined && Number.isFinite(Number(obs.value))) {
+            all.push({ metric: label, value: Number(obs.value), unit: formatUnit(obs.unitCode || fbUnit) });
+          }
+        }
 
-        const val = picked.obs?.value;
-        if (val !== null && val !== undefined && Number.isFinite(Number(val))) {
+        let targetName = "temperature";
+        if (m.includes("wind")) targetName = "windSpeed";
+        else if (m.includes("pressure") || m.includes("baro")) targetName = "barometricPressure";
+        else if (m.includes("humid")) targetName = "relativeHumidity";
+        else if (m.includes("dew")) targetName = "dewpoint";
+
+        const picked = all.find((x) => x.metric === targetName) || (isHealthCheck ? all[0] : null);
+        if (picked) {
+          const ageInfo = computeAge(p.timestamp);
+          const allText = all.map((x) => `${x.metric} ${x.value} ${x.unit}${unitEquivalents(x.value, x.unit)}`).join(", ");
+          const summary = isHealthCheck
+            ? `NWS station ${stationId} (${stationName})${formatAgeClause(ageInfo)} (${p.timestamp}): ${allText}. Source: NOAA NWS (${apiUrl}). It is ${ageInfo.heartbeat_fresh ? "healthy" : "stale"}.`
+            : `${picked.value} ${picked.unit}${unitEquivalents(picked.value, picked.unit)}. NWS station ${stationId} (${stationName}) ${picked.metric}, observed ${p.timestamp}${formatAgeClause(ageInfo)}. Source: NOAA National Weather Service API (${apiUrl}).`;
           return finalizeResult({
             sensor: `NWS ${stationId}`,
-            metric: picked.name,
-            value: Number(val),
-            unit: (picked.obs?.unitCode || picked.fallbackUnit).replace(/^wmoUnit:/, ""),
+            station_name: stationName,
+            metric: picked.metric,
+            value: picked.value,
+            unit: picked.unit,
             observed_at: p.timestamp,
+            values: all,
+            found: true,
+            verdict: ageInfo.heartbeat_fresh === false ? "Stale reading reported" : (isHealthCheck ? "Healthy — live reading reported" : "Reading reported"),
+            confidence: 0.97,
             source: "NOAA National Weather Service API",
+            source_url: apiUrl,
+            summary,
             ok: true,
           });
         }
@@ -371,11 +540,11 @@ async function queryNws(fetchImpl, stationId, metricRaw) {
   // 1. AviationWeather.gov JSON API (fast, CF-friendly, global ICAO)
   try {
     const awUrl = `https://aviationweather.gov/api/data/metar?ids=${encodeURIComponent(stationId)}&format=json`;
-    const awRes = await fetchWithRetry(fetchImpl, awUrl, { headers: { accept: "application/json", "user-agent": "xyzyr-usgs-sensor/2.0" } }, 0, 5000);
+    const awRes = await fetchWithRetry(fetchImpl, awUrl, { headers: { accept: "application/json", "user-agent": "xyzyr-usgs-sensor/3.0" } }, 0, 5000);
     if (awRes.ok) {
       const txt = await awRes.text();
       if (txt && txt.trim().startsWith("[")) {
-        return parseAviationWeatherJson(stationId, JSON.parse(txt), metricRaw);
+        return parseAviationWeatherJson(stationId, JSON.parse(txt), metricRaw, awUrl);
       }
     }
     lastErr = new Error(`AviationWeather HTTP ${awRes.status}`);
@@ -386,11 +555,11 @@ async function queryNws(fetchImpl, stationId, metricRaw) {
   // 2. VATSIM METAR mirror (fast, CF-friendly, global ICAO)
   try {
     const vUrl = `https://metar.vatsim.net/${encodeURIComponent(stationId)}`;
-    const vRes = await fetchWithRetry(fetchImpl, vUrl, { headers: { "user-agent": "xyzyr-usgs-sensor/2.0" } }, 0, 4500);
+    const vRes = await fetchWithRetry(fetchImpl, vUrl, { headers: { "user-agent": "xyzyr-usgs-sensor/3.0" } }, 0, 4500);
     if (vRes.ok) {
       const raw = (await vRes.text()).trim();
       if (raw && !/not found|no metar/i.test(raw)) {
-        return parseMetar(stationId, raw, metricRaw, "VATSIM METAR Feed");
+        return parseMetar(stationId, raw, metricRaw, "VATSIM METAR Feed", vUrl);
       }
     }
     lastErr = new Error(`VATSIM METAR HTTP ${vRes.status}`);
@@ -400,15 +569,15 @@ async function queryNws(fetchImpl, stationId, metricRaw) {
 
   // 3. NOAA TGFTP raw METAR text (tertiary fallback)
   const metarUrl = `https://tgftp.nws.noaa.gov/data/observations/metar/stations/${encodeURIComponent(stationId)}.TXT`;
-  const mRes = await fetchWithRetry(fetchImpl, metarUrl, { headers: { "user-agent": "xyzyr-usgs-sensor/2.0" } }, 0, 5000);
+  const mRes = await fetchWithRetry(fetchImpl, metarUrl, { headers: { "user-agent": "xyzyr-usgs-sensor/3.0" } }, 0, 5000);
   if (mRes.status === 404) throw new Error(`NWS/METAR station ${stationId} not found`);
   if (!mRes.ok) throw lastErr || new Error(`NOAA METAR HTTP ${mRes.status}`);
-  return parseMetar(stationId, await mRes.text(), metricRaw, "NOAA NWS METAR");
+  return parseMetar(stationId, await mRes.text(), metricRaw, "NOAA NWS METAR", metarUrl);
 }
 
-async function queryNdbc(fetchImpl, buoyId, metricRaw) {
+async function queryNdbc(fetchImpl, buoyId, metricRaw, isHealthCheck = false) {
   const url = `https://www.ndbc.noaa.gov/data/realtime2/${encodeURIComponent(buoyId)}.txt`;
-  const res = await fetchWithRetry(fetchImpl, url, { headers: { "user-agent": "xyzyr-usgs-sensor/2.0" } }, 0, 5000);
+  const res = await fetchWithRetry(fetchImpl, url, { headers: { "user-agent": "xyzyr-usgs-sensor/3.0" } }, 0, 5000);
   if (res.status === 404) throw new Error(`NOAA NDBC buoy ${buoyId} not found`);
   if (!res.ok) throw new Error(`NOAA NDBC HTTP ${res.status}`);
   const lines = (await res.text()).trim().split(/\r?\n/);
@@ -423,31 +592,75 @@ async function queryNdbc(fetchImpl, buoyId, metricRaw) {
   else if (m.includes("gust") || m.includes("gst")) colName = "GST";
   else if (m.includes("wind") || m.includes("wspd")) colName = "WSPD";
   else if (m.includes("pres") || m.includes("baro")) colName = "PRES";
+  else if (m.includes("dewp")) colName = "DEWP";
 
-  const idx = cols.indexOf(colName);
-  // Scan latest 48 rows so hourly wave/temp measurements don't fail on 10-min MM rows
-  const tryCols = idx >= 0 ? [colName, "WTMP", "ATMP", "WSPD", "PRES", "WVHT"] : ["WTMP", "WSPD", "ATMP", "PRES", "WVHT"];
-  for (const c of tryCols) {
+  const findLatestInCol = (c) => {
     const ci = cols.indexOf(c);
-    if (ci < 0) continue;
+    if (ci < 0) return null;
     for (let i = 2; i < Math.min(lines.length, 50); i++) {
       const vals = lines[i].trim().split(/\s+/);
       if (vals.length <= ci || vals[ci] === "MM" || !Number.isFinite(Number(vals[ci]))) continue;
-      const iso = `${vals[0]}-${vals[1]}-${vals[2]}T${vals[3]}:${vals[4]}:00Z`;
-      const fallbackNote = c !== colName ? ` (requested ${colName} unavailable; returning latest valid ${c})` : "";
-      return finalizeResult({
-        sensor: `NOAA NDBC ${buoyId}`,
-        metric: c,
+      return {
+        col: c,
         value: Number(vals[ci]),
-        unit: units[ci] || "unknown",
-        observed_at: iso,
-        source: "NOAA NDBC Realtime2",
-        summary: `NOAA NDBC buoy ${buoyId}: ${c} = ${Number(vals[ci])} ${units[ci] || ""} at ${iso}${fallbackNote}.`,
-        ok: true,
-      });
+        unit: formatUnit(units[ci] || "unknown"),
+        observed_at: `${vals[0]}-${vals[1]}-${vals[2]}T${vals[3]}:${vals[4]}:00Z`,
+      };
     }
+    return null;
+  };
+
+  const exact = findLatestInCol(colName);
+  const siblings = ["WTMP", "ATMP", "WSPD", "GST", "WVHT", "PRES", "DEWP"]
+    .map(findLatestInCol)
+    .filter(Boolean);
+
+  // Strict metric fidelity: never substitute WTMP for WVHT or ATMP for WTMP!
+  const picked = exact || (isHealthCheck ? siblings[0] : null);
+  if (!picked) {
+    const avail = siblings.map((s) => `${s.col}=${s.value} ${s.unit} (${s.observed_at})`).join(", ");
+    return finalizeResult({
+      sensor: `NOAA NDBC station ${buoyId}`,
+      metric: colName,
+      value: null,
+      unit: null,
+      observed_at: siblings[0]?.observed_at || null,
+      values: siblings,
+      found: false,
+      verdict: "Metric not available",
+      confidence: 0.78,
+      source: "NOAA NDBC Realtime2",
+      source_url: url,
+      summary: `NOAA NDBC buoy ${buoyId} has no non-missing ${colName} observation in its latest 48 realtime records (reported as MM).${avail ? " Latest available channels: " + avail + "." : ""} Source: ${url}.`,
+      ok: true,
+    });
   }
-  throw new Error(`NOAA NDBC buoy ${buoyId} missing reading for ${colName}`);
+
+  const labelMap = {
+    WTMP: "sea/water temperature (WTMP)",
+    ATMP: "air temperature (ATMP)",
+    WVHT: "significant wave height (WVHT)",
+    WSPD: "wind speed (WSPD)",
+    GST: "wind gust (GST)",
+    PRES: "barometric pressure (PRES)",
+    DEWP: "dewpoint temperature (DEWP)",
+  };
+  const ageInfo = computeAge(picked.observed_at);
+  return finalizeResult({
+    sensor: `NOAA NDBC station ${buoyId}`,
+    metric: picked.col,
+    value: picked.value,
+    unit: picked.unit,
+    observed_at: picked.observed_at,
+    values: siblings,
+    found: true,
+    verdict: ageInfo.heartbeat_fresh === false ? "Stale reading reported" : "Reading reported",
+    confidence: 0.97,
+    source: "NOAA NDBC Realtime2",
+    source_url: url,
+    summary: `${picked.value} ${picked.unit}${unitEquivalents(picked.value, picked.unit)}. NOAA NDBC station ${buoyId} ${labelMap[picked.col] || picked.col}, observed ${picked.observed_at}${formatAgeClause(ageInfo)}. Latest non-missing publisher report. Source: NOAA NDBC (${url}).`,
+    ok: true,
+  });
 }
 
 async function queryCoops(fetchImpl, stationId, metricRaw, datum = "MLLW") {
@@ -460,16 +673,15 @@ async function queryCoops(fetchImpl, stationId, metricRaw, datum = "MLLW") {
 
   const dParam = product === "water_level" ? `&datum=${encodeURIComponent(datum || "MLLW")}` : "";
   const url = `https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=latest&station=${encodeURIComponent(stationId)}&product=${product}${dParam}&units=metric&time_zone=gmt&format=json`;
-  const res = await fetchWithRetry(fetchImpl, url, { headers: { "user-agent": "xyzyr-usgs-sensor/2.0" } }, 0, 5000);
+  const res = await fetchWithRetry(fetchImpl, url, { headers: { "user-agent": "xyzyr-usgs-sensor/3.0" } }, 0, 5000);
   if (!res.ok) throw new Error(`NOAA CO-OPS HTTP ${res.status}`);
   const data = await res.json();
   if (data?.error) throw new Error(data.error.message || `NOAA CO-OPS error for ${stationId}`);
   const row = data?.data?.[0];
   if (!row) throw new Error(`NOAA CO-OPS station ${stationId} has no ${product} reading`);
-  const rawVal = row.v ?? row.s;
-  const val = Number(rawVal);
+  const val = Number(row.v ?? row.s);
   if (!Number.isFinite(val)) throw new Error(`NOAA CO-OPS station ${stationId} returned non-numeric value`);
-  const unitMap = { water_level: `m (${datum || "MLLW"})`, air_temperature: "degC", water_temperature: "degC", wind: "m/s", air_pressure: "hPa" };
+  const unitMap = { water_level: `m (${datum || "MLLW"})`, air_temperature: "°C", water_temperature: "°C", wind: "m/s", air_pressure: "hPa" };
   return finalizeResult({
     sensor: `NOAA CO-OPS ${stationId} (${data?.metadata?.name || stationId})`,
     metric: product,
@@ -477,13 +689,14 @@ async function queryCoops(fetchImpl, stationId, metricRaw, datum = "MLLW") {
     unit: unitMap[product] || "unknown",
     observed_at: `${row.t.replace(" ", "T")}:00Z`,
     source: "NOAA Tides & Currents CO-OPS API",
+    source_url: url,
     ok: true,
   });
 }
 
-async function querySensorCommunity(fetchImpl, sensorId, metricRaw) {
+async function querySensorCommunity(fetchImpl, sensorId, metricRaw, isHealthCheck = false) {
   const url = `https://data.sensor.community/airrohr/v1/sensor/${encodeURIComponent(sensorId)}/`;
-  const res = await fetchWithRetry(fetchImpl, url, { headers: { "user-agent": "xyzyr-usgs-sensor/2.0" } }, 0, 5000);
+  const res = await fetchWithRetry(fetchImpl, url, { headers: { "user-agent": "xyzyr-usgs-sensor/3.0" } }, 0, 5000);
   if (res.status === 404) throw new Error(`Sensor.Community ${sensorId} not found`);
   if (!res.ok) throw new Error(`Sensor.Community HTTP ${res.status}`);
   const rows = await res.json();
@@ -491,29 +704,55 @@ async function querySensorCommunity(fetchImpl, sensorId, metricRaw) {
   const latest = rows[0];
   const values = latest?.sensordatavalues || [];
   const m = String(metricRaw || "").toLowerCase();
-  let match = null;
-  if (m.includes("pm2") || m.includes("p2")) match = values.find((x) => x.value_type === "P2");
-  else if (m.includes("pm10") || m.includes("p1")) match = values.find((x) => x.value_type === "P1");
-  else if (m.includes("temp")) match = values.find((x) => x.value_type === "temperature");
-  else if (m.includes("humid")) match = values.find((x) => x.value_type === "humidity");
-  else if (m.includes("pres")) match = values.find((x) => x.value_type === "pressure");
-  if (!match) match = values[0];
-  if (!match || !Number.isFinite(Number(match.value))) throw new Error(`Sensor.Community ${sensorId} missing numeric value`);
-  const unitMap = { P1: "ug/m3", P2: "ug/m3", temperature: "degC", humidity: "%", pressure: "Pa" };
+
+  let wanted = null;
+  if (m.includes("pm2") || m.includes("p2")) wanted = "P2";
+  else if (m.includes("pm10") || m.includes("p1")) wanted = "P1";
+  else if (m.includes("temp")) wanted = "temperature";
+  else if (m.includes("humid")) wanted = "humidity";
+  else if (m.includes("pres")) wanted = "pressure";
+
+  const unitMap = { P1: "µg/m³", P2: "µg/m³", temperature: "°C", humidity: "%", pressure: "Pa" };
+  const observedAt = `${String(latest.timestamp).replace(" ", "T")}Z`;
+  let match = wanted ? values.find((x) => x.value_type === wanted) : (isHealthCheck ? values[0] : null);
+  if (!match && !wanted) match = values[0];
+
+  // Strict channel fidelity: never return temperature when PM2.5 was requested!
+  if (!match || !Number.isFinite(Number(match.value))) {
+    const avail = values.map((x) => `${x.value_type}=${x.value} ${unitMap[x.value_type] || ""}`).join(", ");
+    return finalizeResult({
+      sensor: `Sensor.Community ${sensorId}`,
+      metric: wanted || metricRaw,
+      value: null,
+      unit: null,
+      observed_at: observedAt,
+      values,
+      found: false,
+      verdict: "Metric not available",
+      confidence: 0.78,
+      source: "Sensor.Community Airrohr API",
+      source_url: url,
+      summary: `Sensor.Community sensor ${sensorId} does not report ${wanted || metricRaw}. Available live channels at ${observedAt}: ${avail}. Source: ${url}.`,
+      ok: true,
+    });
+  }
+
   return finalizeResult({
     sensor: `Sensor.Community ${sensorId}`,
     metric: match.value_type,
     value: Number(match.value),
     unit: unitMap[match.value_type] || "unknown",
-    observed_at: `${String(latest.timestamp).replace(" ", "T")}Z`,
+    observed_at: observedAt,
+    values,
     source: "Sensor.Community Airrohr API",
+    source_url: url,
     ok: true,
   });
 }
 
 async function queryPegelonline(fetchImpl, stationId) {
   const url = `https://www.pegelonline.wsv.de/webservices/rest-api/v2/stations/${encodeURIComponent(stationId)}/W/currentmeasurement.json`;
-  const res = await fetchWithRetry(fetchImpl, url, { headers: { "user-agent": "xyzyr-usgs-sensor/2.0" } }, 0, 5000);
+  const res = await fetchWithRetry(fetchImpl, url, { headers: { "user-agent": "xyzyr-usgs-sensor/3.0" } }, 0, 5000);
   if (res.status === 404) throw new Error(`PEGELONLINE station ${stationId} not found`);
   if (!res.ok) throw new Error(`PEGELONLINE HTTP ${res.status}`);
   const d = await res.json();
@@ -525,13 +764,14 @@ async function queryPegelonline(fetchImpl, stationId) {
     unit: "cm",
     observed_at: new Date(d.timestamp).toISOString(),
     source: "WSV PEGELONLINE REST API",
+    source_url: url,
     ok: true,
   });
 }
 
 async function queryUsgsQuake(fetchImpl) {
   const url = "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&limit=1&orderby=time";
-  const res = await fetchWithRetry(fetchImpl, url, { headers: { "user-agent": "xyzyr-usgs-sensor/2.0" } }, 0, 5000);
+  const res = await fetchWithRetry(fetchImpl, url, { headers: { "user-agent": "xyzyr-usgs-sensor/3.0" } }, 0, 5000);
   if (!res.ok) throw new Error(`USGS Earthquake API HTTP ${res.status}`);
   const data = await res.json();
   const f = data?.features?.[0];
@@ -543,13 +783,14 @@ async function queryUsgsQuake(fetchImpl) {
     unit: f.properties.magType || "M",
     observed_at: new Date(f.properties.time).toISOString(),
     source: "USGS Earthquake Hazards Program API",
+    source_url: url,
     ok: true,
   });
 }
 
 async function queryOpenMeteo(fetchImpl, lat, lon, metricRaw) {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,surface_pressure,wind_speed_10m`;
-  const res = await fetchWithRetry(fetchImpl, url, { headers: { "user-agent": "xyzyr-usgs-sensor/2.0" } }, 0, 5000);
+  const res = await fetchWithRetry(fetchImpl, url, { headers: { "user-agent": "xyzyr-usgs-sensor/3.0" } }, 0, 5000);
   if (!res.ok) throw new Error(`Open-Meteo HTTP ${res.status}`);
   const d = await res.json();
   const cur = d?.current || {};
@@ -568,6 +809,7 @@ async function queryOpenMeteo(fetchImpl, lat, lon, metricRaw) {
     unit: units[key] || "unknown",
     observed_at: `${cur.time}Z`,
     source: "Open-Meteo Forecast API",
+    source_url: url,
     ok: true,
   });
 }
@@ -576,6 +818,24 @@ async function queryOpenMeteo(fetchImpl, lat, lon, metricRaw) {
 function analyzeInlineTelemetry(rawReadings, rawText, thresholdRaw, explicitMin = null, explicitMax = null) {
   const hasExplicitReadings = rawReadings !== null && rawReadings !== undefined && (Array.isArray(rawReadings) ? rawReadings.length > 0 : String(rawReadings).trim() !== "");
   const text = `${rawText || ""} ${thresholdRaw || ""}`;
+
+  // Determine operating bounds first (explicit min/max params take priority over regex parsing)
+  let minBound = explicitMin !== null && explicitMin !== undefined && Number.isFinite(Number(explicitMin)) ? Number(explicitMin) : null;
+  let maxBound = explicitMax !== null && explicitMax !== undefined && Number.isFinite(Number(explicitMax)) ? Number(explicitMax) : null;
+
+  if (minBound === null && maxBound === null) {
+    const rangeM = text.match(/(?:range|bounds?|spec|limit|calibration|expected|safe)\s*(?:of|is|:)?\s*(-?\d+(?:\.\d+)?)\s*(?:to|[-–—])\s*(-?\d+(?:\.\d+)?)/i)
+      || text.match(/between\s+(-?\d+(?:\.\d+)?)\s+and\s+(-?\d+(?:\.\d+)?)/i);
+    if (rangeM) {
+      minBound = Math.min(Number(rangeM[1]), Number(rangeM[2]));
+      maxBound = Math.max(Number(rangeM[1]), Number(rangeM[2]));
+    } else {
+      const maxM = text.match(/(?:max(?:imum)?|threshold|<=?|below|under|limit)\s*:?\s*(-?\d+(?:\.\d+)?)/i);
+      const minM = text.match(/(?:min(?:imum)?|>=?|above|over)\s*:?\s*(-?\d+(?:\.\d+)?)/i);
+      if (maxM) maxBound = Number(maxM[1]);
+      if (minM) minBound = Number(minM[1]);
+    }
+  }
 
   let nums = [];
   if (Array.isArray(rawReadings)) {
@@ -594,37 +854,26 @@ function analyzeInlineTelemetry(rawReadings, rawText, thresholdRaw, explicitMin 
       nums = (s.match(/-?\d+(?:\.\d+)?/g) || []).map(Number).filter((x) => Number.isFinite(x));
     }
   } else {
-    // Extract bracketed numeric array if present, else numeric values from fullText
+    // Only trust bracketed arrays OR cleanly stripped reading values (never parse device IDs or range clauses!)
     const bracket = String(rawText || "").match(/\[([\d.,\s+-]+)\]/);
-    const numsSrc = bracket ? bracket[1] : String(rawText || "").replace(/\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?Z?\b/g, " ");
-    nums = (numsSrc.match(/-?\d+(?:\.\d+)?/g) || []).map(Number).filter((x) => Number.isFinite(x));
-    if (!bracket && nums.length < 3) return null;
-  }
-
-  if (nums.length < 2) return null;
-
-  // Determine operating bounds (explicit min/max params take priority over regex parsing)
-  let minBound = explicitMin !== null && explicitMin !== undefined && Number.isFinite(Number(explicitMin)) ? Number(explicitMin) : null;
-  let maxBound = explicitMax !== null && explicitMax !== undefined && Number.isFinite(Number(explicitMax)) ? Number(explicitMax) : null;
-
-  if (minBound === null && maxBound === null) {
-    const rangeM = text.match(/(?:range|bounds?|spec|limit|calibration|expected|safe)\s*(?:of|is|:)?\s*(-?\d+(?:\.\d+)?)\s*(?:to|[-–—])\s*(-?\d+(?:\.\d+)?)/i)
-      || text.match(/between\s+(-?\d+(?:\.\d+)?)\s+and\s+(-?\d+(?:\.\d+)?)/i);
-    if (rangeM) {
-      minBound = Math.min(Number(rangeM[1]), Number(rangeM[2]));
-      maxBound = Math.max(Number(rangeM[1]), Number(rangeM[2]));
+    if (bracket) {
+      nums = (bracket[1].match(/-?\d+(?:\.\d+)?/g) || []).map(Number).filter((x) => Number.isFinite(x));
     } else {
-      const maxM = text.match(/(?:max(?:imum)?|threshold|<=?|below|under|limit)\s*:?\s*(-?\d+(?:\.\d+)?)/i);
-      const minM = text.match(/(?:min(?:imum)?|>=?|above|over)\s*:?\s*(-?\d+(?:\.\d+)?)/i);
-      if (maxM) maxBound = Number(maxM[1]);
-      if (minM) minBound = Number(minM[1]);
+      const cleaned = String(rawText || "")
+        .replace(/\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?Z?\b/g, " ")
+        .replace(/(?:range|bounds?|spec|limit|calibration|expected|safe)\s*(?:of|is|:)?\s*-?\d+(?:\.\d+)?\s*(?:to|[-–—])\s*-?\d+(?:\.\d+)?/gi, " ")
+        .replace(/between\s+-?\d+(?:\.\d+)?\s+and\s+-?\d+(?:\.\d+)?/gi, " ")
+        .replace(/(?:max(?:imum)?|min(?:imum)?|threshold|limit|<=?|>=?|below|under|above|over)\s*:?\s*-?\d+(?:\.\d+)?/gi, " ")
+        .replace(/\b[A-Za-z]+[-_]\d+\b/g, " ")
+        .replace(/\b(?:device|sensor|node|channel|id)\s+#?\d+\b/gi, " ")
+        .replace(/\b(?:pm2\.5|pm10)\b/gi, " ");
+      nums = (cleaned.match(/-?\d+(?:\.\d+)?/g) || []).map(Number).filter((x) => Number.isFinite(x));
     }
   }
 
-  // Only treat free-text without explicit readings param as inline telemetry if bracketed array or bounds keyword exists
-  if (!hasExplicitReadings && !/\[[\d.,\s+-]+\]/.test(String(rawText || "")) && minBound === null && maxBound === null) {
-    return null;
-  }
+  if (nums.length === 0) return null;
+  if (!hasExplicitReadings && nums.length === 1 && minBound === null && maxBound === null) return null;
+  if (!hasExplicitReadings && !/\[[\d.,\s+-]+\]/.test(String(rawText || "")) && minBound === null && maxBound === null) return null;
 
   const n = nums.length;
   const sorted = [...nums].sort((a, b) => a - b);
@@ -634,17 +883,22 @@ function analyzeInlineTelemetry(rawReadings, rawText, thresholdRaw, explicitMin 
   const median = n % 2 === 1 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
   const minVal = sorted[0];
   const maxVal = sorted[n - 1];
-  const outOfBounds = nums.filter((v) => (minBound !== null && v < minBound) || (maxBound !== null && v > maxBound)).length;
+  const outValues = nums.filter((v) => (minBound !== null && v < minBound) || (maxBound !== null && v > maxBound));
+  const outOfBounds = outValues.length;
   const flatline = n >= 3 && std === 0;
   const outliers = std > 0 ? nums.filter((v) => Math.abs((v - mean) / std) > 2.5).length : 0;
   const anomaly = outOfBounds > 0 || flatline || outliers > 0;
   const verdict = anomaly ? (outOfBounds > 0 ? "out_of_range" : "anomalous") : "within_range";
-  const hmacNote = /\bhmac|signature|signed\b/i.test(text) ? " Note: cryptographic HMAC integrity cannot be verified without the shared secret key." : "";
-
-  const boundsNote = (minBound !== null || maxBound !== null)
-    ? `, bounds=[${minBound ?? "-inf"}, ${maxBound ?? "+inf"}]`
+  const hmacNote = /\bhmac|signature|signed\b/i.test(text)
+    ? " Cryptographic HMAC integrity cannot be verified without the shared secret key."
     : "";
-  const summary = `Verdict: ${verdict}. Analyzed ${n} readings (mean=${mean.toFixed(4)}, median=${median.toFixed(4)}, std=${std.toFixed(4)}, min=${minVal}, max=${maxVal}${boundsNote}, out_of_bounds=${outOfBounds}, z_outliers=${outliers}, flatline=${flatline}).${hmacNote}`;
+  const boundsNote = (minBound !== null || maxBound !== null)
+    ? ` against expected range [${minBound ?? "-inf"}, ${maxBound ?? "+inf"}]`
+    : "";
+  const breachNote = outOfBounds > 0 ? ` Breaching value(s): ${outValues.join(", ")}.` : "";
+  const flatNote = flatline ? " Stuck-sensor flatline detected (std=0)." : "";
+  const summary = `Verdict: ${verdict.replace(/_/g, " ")}. Analyzed ${n} reading${n === 1 ? "" : "s"}${boundsNote}: mean=${mean.toFixed(4)}, median=${median.toFixed(4)}, std=${std.toFixed(4)}, min=${minVal}, max=${maxVal}, out_of_bounds=${outOfBounds}, z_outliers=${outliers}.${breachNote}${flatNote}${hmacNote}`;
+
   return finalizeResult({
     sensor: "inline_telemetry",
     metric: "statistical_verification",
@@ -661,6 +915,7 @@ function analyzeInlineTelemetry(rawReadings, rawText, thresholdRaw, explicitMin 
     z_score_outliers: outliers,
     flatline_detected: flatline,
     anomaly_detected: anomaly,
+    found: true,
     verdict,
     confidence: 0.95,
     source: "Deterministic Statistical Telemetry Verifier",
@@ -676,30 +931,30 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
       ok: true,
       service: "xyzyr-usgs-sensor",
       intents: ["SENSOR_TELEMETRY_VERIFY_GENERAL"],
-      version: "2.0.0",
+      version: "3.0.0",
     });
   }
 
   const sp = url.searchParams;
   const hasQuery = [
     "sensor", "station", "device", "site", "buoy", "id", "sensor_id", "station_id", "site_id",
-    "question", "query", "prompt", "q", "text", "readings", "data", "payload", "lat", "lon",
+    "question", "query", "prompt", "q", "text", "readings", "values", "series", "data", "payload", "lat", "lon",
   ].some((k) => sp.has(k));
 
   if (url.pathname === "/" && request.method === "GET" && !hasQuery) {
     return jsonResponse({
       name: "XYZyrAI Environmental Sensor Telemetry Oracle",
       slug: "xyzyr-usgs-sensor",
-      version: "2.0.0",
+      version: "3.0.0",
       intents: ["SENSOR_TELEMETRY_VERIFY_GENERAL"],
       endpoints: [
         "/sensor?sensor=USGS+01646500&metric=streamflow",
         "/sensor?sensor=NWS+station+KSEA&metric=wind+speed",
-        "/sensor?sensor=NOAA+NDBC+41029&metric=wave+height",
+        "/sensor?sensor=NOAA+NDBC+41029&metric=water+temperature",
         "/telemetry",
         "/health",
       ],
-      sources: ["USGS Water Data OGC & NWIS", "NOAA NWS & Global METAR", "NOAA NDBC", "NOAA CO-OPS", "Sensor.Community", "PEGELONLINE", "USGS Earthquake", "Open-Meteo"],
+      sources: ["USGS NWIS & OGC", "NOAA NWS & AviationWeather/VATSIM/TGFTP METAR", "NOAA NDBC", "NOAA CO-OPS", "Sensor.Community", "PEGELONLINE", "USGS Earthquake", "Open-Meteo"],
     });
   }
   if (!["/sensor", "/sensor-telemetry-verify", "/telemetry", "/"].includes(url.pathname)) {
@@ -720,7 +975,8 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
   };
 
   let sensor = pick("sensor", "station", "device", "site", "buoy", "id", "sensor_id", "station_id", "site_id", "location");
-  let metric = pick("metric", "parameter", "param", "variable", "measurement", "quantity", "field", "type") || "streamflow";
+  const explicitMetric = pick("metric", "parameter", "param", "variable", "measurement", "quantity", "field", "type");
+  let metric = explicitMetric || "streamflow";
   const rawReadings = body?.readings ?? body?.values ?? body?.series ?? sp.get("readings") ?? sp.get("values") ?? sp.get("series") ?? null;
   const fullText = pick("question", "query", "prompt", "q", "text", "data", "payload");
   const threshold = pick("threshold", "range", "bounds");
@@ -753,12 +1009,12 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
       value: null,
       unit: null,
       observed_at: null,
-      verdict: "insufficient_data",
-      confidence: 0.25,
-      source: "XYZyrAI Sensor Telemetry Verifier",
-      summary: "No recognized public sensor identifier (USGS, NWS/METAR, NDBC, CO-OPS, Sensor.Community, PEGELONLINE, coordinates) or numeric telemetry series with bounds was provided. Cannot verify live status or HMAC integrity without an explicit feed or shared secret.",
-      ok: true,
       found: false,
+      verdict: "Not verifiable",
+      confidence: 0.72,
+      source: "XYZyrAI Sensor Telemetry Verifier",
+      summary: "Not verifiable from here: no readings were provided in the request and no supported public feed identifier (USGS, NWS/ICAO METAR, NOAA NDBC, NOAA CO-OPS, Sensor.Community, PEGELONLINE, or lat,lon) was recognized. To verify a private IoT/MQTT sensor, supply its numeric readings with timestamps, expected calibration bounds, and checksum/HMAC key.",
+      ok: true,
     }), 200);
   }
 
@@ -779,37 +1035,40 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
         value: null,
         unit: null,
         observed_at: null,
-        verdict: "insufficient_data",
-        confidence: 0.25,
-        source: "XYZyrAI Sensor Telemetry Verifier",
-        summary: err.message,
-        ok: true,
         found: false,
+        verdict: "Not verifiable",
+        confidence: 0.7,
+        source: "XYZyrAI Sensor Telemetry Verifier",
+        summary: `Not verifiable: ${err.message}. Private IoT/MQTT sensors require inline readings, expected bounds, and checksum/HMAC verification details.`,
+        ok: true,
       }), 200);
     }
     return jsonResponse({ error: err.message }, 400);
   }
 
-  // If metric was default "streamflow" and fullText mentions a different metric, prefer fullText hint
-  if (!pick("metric", "parameter", "param", "variable", "measurement", "quantity", "field", "type") && fullText) {
-    if (/water\s*temp|sea\s*temp|sst/i.test(fullText)) metric = "water temperature";
-    else if (/gage\s*height|gauge\s*height|water\s*level|stage/i.test(fullText)) metric = "gage height";
-    else if (/wind/i.test(fullText)) metric = "wind speed";
-    else if (/wave/i.test(fullText)) metric = "wave height";
-    else if (/pressure|baro|qnh/i.test(fullText)) metric = "barometric pressure";
-    else if (/humid/i.test(fullText)) metric = "humidity";
-    else if (/pm\s*2\.?5/i.test(fullText)) metric = "pm2.5";
-    else if (/pm\s*10/i.test(fullText)) metric = "pm10";
-    else if (/temp/i.test(fullText)) metric = "temperature";
+  // Detect metric hint from fullText when no explicit metric param was sent
+  let hasExplicitMetricHint = Boolean(explicitMetric);
+  if (!explicitMetric && fullText) {
+    if (/water\s*temp|sea\s*(?:surface\s*)?temp|\bsst\b/i.test(fullText)) { metric = "water temperature"; hasExplicitMetricHint = true; }
+    else if (/gage\s*height|gauge\s*height|water\s*level|stage/i.test(fullText)) { metric = "gage height"; hasExplicitMetricHint = true; }
+    else if (/stream\s*flow|discharge|flow\s*rate|\bcfs\b/i.test(fullText)) { metric = "streamflow"; hasExplicitMetricHint = true; }
+    else if (/wave\s*height|\bwvht\b/i.test(fullText)) { metric = "wave height"; hasExplicitMetricHint = true; }
+    else if (/wind/i.test(fullText)) { metric = "wind speed"; hasExplicitMetricHint = true; }
+    else if (/pressure|baro|qnh/i.test(fullText)) { metric = "barometric pressure"; hasExplicitMetricHint = true; }
+    else if (/humid/i.test(fullText)) { metric = "humidity"; hasExplicitMetricHint = true; }
+    else if (/pm\s*2\.?5/i.test(fullText)) { metric = "pm2.5"; hasExplicitMetricHint = true; }
+    else if (/pm\s*10/i.test(fullText)) { metric = "pm10"; hasExplicitMetricHint = true; }
+    else if (/temp/i.test(fullText)) { metric = "temperature"; hasExplicitMetricHint = true; }
   }
+  const isHealthCheck = !hasExplicitMetricHint || /\b(?:reporting|alive|online|heartbeat|fresh|healthy|active|live)\b/i.test(fullText || "");
 
   try {
     let result;
-    if (target.provider === "usgs") result = await queryUsgs(fetchImpl, target.id, metric);
-    else if (target.provider === "nws") result = await queryNws(fetchImpl, target.id, metric);
-    else if (target.provider === "ndbc") result = await queryNdbc(fetchImpl, target.id, metric);
+    if (target.provider === "usgs") result = await queryUsgs(fetchImpl, target.id, metric, isHealthCheck);
+    else if (target.provider === "nws") result = await queryNws(fetchImpl, target.id, metric, isHealthCheck);
+    else if (target.provider === "ndbc") result = await queryNdbc(fetchImpl, target.id, metric, isHealthCheck);
     else if (target.provider === "coops") result = await queryCoops(fetchImpl, target.id, metric, datum);
-    else if (target.provider === "sensorcommunity") result = await querySensorCommunity(fetchImpl, target.id, metric);
+    else if (target.provider === "sensorcommunity") result = await querySensorCommunity(fetchImpl, target.id, metric, isHealthCheck);
     else if (target.provider === "pegelonline") result = await queryPegelonline(fetchImpl, target.id);
     else if (target.provider === "usgs-quake") result = await queryUsgsQuake(fetchImpl);
     else if (target.provider === "open-meteo") result = await queryOpenMeteo(fetchImpl, target.lat, target.lon, metric);
@@ -822,12 +1081,12 @@ export async function handleRequest(request, env = {}, fetchImpl = fetch) {
         value: null,
         unit: null,
         observed_at: null,
-        verdict: "unavailable",
+        found: false,
+        verdict: "Unavailable",
         confidence: 0.3,
         source: "XYZyrAI Sensor Telemetry Verifier",
         summary: `Upstream feed unavailable for ${sensor} (${metric}): ${err.message}`,
         ok: true,
-        found: false,
       }), 200);
     }
     const status = /not found|missing|no live|no recent/i.test(err.message) ? 404 : 502;
