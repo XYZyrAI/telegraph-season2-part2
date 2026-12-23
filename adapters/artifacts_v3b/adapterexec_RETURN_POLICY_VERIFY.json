@@ -1,0 +1,29 @@
+{
+  "intent": "RETURN_POLICY_VERIFY",
+  "package": "/mnt/c/Users/PC/.gemini/antigravity/scratch/BuildingCryptoBounties/work/telegraph-season2-part2/adapters/packages_v3b/RETURN_POLICY_VERIFY.safetensors",
+  "bytes": 1590000,
+  "sha256": "834864c02b7676674d3be3f71816e15bb3c6b384aeebaed6b3118ae1fd146b82",
+  "keccak256": "0x10a2b7c1a6582d507f15025e08380894dbe4c1b501b000b2db85d01f384acccd",
+  "meta": {
+    "abi": "lora-v2",
+    "format_version": "2",
+    "class": "judgment",
+    "intent": "RETURN_POLICY_VERIFY",
+    "rank": "4",
+    "alpha": "8.0",
+    "max_tokens": "512",
+    "foundation_hash": "ec915083f2861de46875bfafee1a9c93070d81d71a91cb22689a4adb4705b726",
+    "tokenizer_hash": "8bfb874b90f3b3ea9481289bf351eef77462f0935f526ea107f53789708cc5d4"
+  },
+  "adapterexec": {
+    "bit_exact_repeats": 2,
+    "identity_hashes_verified": true,
+    "input_root": "955f0e2a019d3b99f45e1c3742bd8a622fc2b76c8d97facada8e97a4c9698569",
+    "chosen_u32": 1086135614,
+    "chosen_f32": 5.90982,
+    "rejected_u32": 1085669239,
+    "rejected_f32": 5.687435,
+    "margin": 0.222385,
+    "ordered_correctly": true
+  }
+}

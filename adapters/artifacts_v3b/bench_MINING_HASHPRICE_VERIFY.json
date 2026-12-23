@@ -1,0 +1,22 @@
+{
+  "eval_data": "/mnt/c/Users/PC/.gemini/antigravity/scratch/BuildingCryptoBounties/work/telegraph-season2-part2/adapters/data_v3/MINING_HASHPRICE_VERIFY.unseen_eval.jsonl",
+  "peft_dir": "runs_v3b/MINING_HASHPRICE_VERIFY/adapter",
+  "foundation_baseline": {
+    "n": 150,
+    "wins": 118,
+    "losses": 32,
+    "ties": 0,
+    "win_rate": 0.7867,
+    "mean_margin": 1.3158
+  },
+  "trained_adapter": {
+    "n": 150,
+    "wins": 136,
+    "losses": 14,
+    "ties": 0,
+    "win_rate": 0.9067,
+    "mean_margin": 3.898
+  },
+  "pair_improvement_over_foundation": 18,
+  "clears_2_pair_replacement_margin": true
+}

@@ -1,0 +1,22 @@
+{
+  "eval_data": "/mnt/c/Users/PC/.gemini/antigravity/scratch/BuildingCryptoBounties/work/telegraph-season2-part2/adapters/data_v3/RETURN_POLICY_VERIFY.unseen_eval.jsonl",
+  "peft_dir": "runs_v3b/RETURN_POLICY_VERIFY/adapter",
+  "foundation_baseline": {
+    "n": 150,
+    "wins": 139,
+    "losses": 11,
+    "ties": 0,
+    "win_rate": 0.9267,
+    "mean_margin": 4.3328
+  },
+  "trained_adapter": {
+    "n": 150,
+    "wins": 145,
+    "losses": 5,
+    "ties": 0,
+    "win_rate": 0.9667,
+    "mean_margin": 8.367
+  },
+  "pair_improvement_over_foundation": 6,
+  "clears_2_pair_replacement_margin": true
+}

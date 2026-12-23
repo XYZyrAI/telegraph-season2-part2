@@ -1,0 +1,115 @@
+{
+  "foundation_cross_domain": {
+    "wins": 16,
+    "n": 16,
+    "acc": 1.0,
+    "mean_margin": 5.443,
+    "fails": []
+  },
+  "adapters": {
+    "VULNERABILITY_TRIAGE": {
+      "foundation_dom": {
+        "wins": 6,
+        "n": 6,
+        "acc": 1.0,
+        "mean_margin": 3.827,
+        "fails": []
+      },
+      "adapter_dom": {
+        "wins": 6,
+        "n": 6,
+        "acc": 1.0,
+        "mean_margin": 5.422,
+        "fails": []
+      },
+      "delta_dom": 0,
+      "adapter_cross": {
+        "wins": 16,
+        "n": 16,
+        "acc": 1.0,
+        "mean_margin": 5.998,
+        "fails": []
+      },
+      "delta_cross": 0,
+      "zero_regression": true
+    },
+    "MINING_HASHPRICE_VERIFY": {
+      "foundation_dom": {
+        "wins": 6,
+        "n": 6,
+        "acc": 1.0,
+        "mean_margin": 0.864,
+        "fails": []
+      },
+      "adapter_dom": {
+        "wins": 6,
+        "n": 6,
+        "acc": 1.0,
+        "mean_margin": 1.542,
+        "fails": []
+      },
+      "delta_dom": 0,
+      "adapter_cross": {
+        "wins": 16,
+        "n": 16,
+        "acc": 1.0,
+        "mean_margin": 5.955,
+        "fails": []
+      },
+      "delta_cross": 0,
+      "zero_regression": true
+    },
+    "ROUTE_ETA": {
+      "foundation_dom": {
+        "wins": 6,
+        "n": 6,
+        "acc": 1.0,
+        "mean_margin": 2.299,
+        "fails": []
+      },
+      "adapter_dom": {
+        "wins": 6,
+        "n": 6,
+        "acc": 1.0,
+        "mean_margin": 2.366,
+        "fails": []
+      },
+      "delta_dom": 0,
+      "adapter_cross": {
+        "wins": 16,
+        "n": 16,
+        "acc": 1.0,
+        "mean_margin": 5.379,
+        "fails": []
+      },
+      "delta_cross": 0,
+      "zero_regression": true
+    },
+    "RETURN_POLICY_VERIFY": {
+      "foundation_dom": {
+        "wins": 6,
+        "n": 6,
+        "acc": 1.0,
+        "mean_margin": 3.505,
+        "fails": []
+      },
+      "adapter_dom": {
+        "wins": 6,
+        "n": 6,
+        "acc": 1.0,
+        "mean_margin": 4.778,
+        "fails": []
+      },
+      "delta_dom": 0,
+      "adapter_cross": {
+        "wins": 16,
+        "n": 16,
+        "acc": 1.0,
+        "mean_margin": 6.684,
+        "fails": []
+      },
+      "delta_cross": 0,
+      "zero_regression": true
+    }
+  }
+}

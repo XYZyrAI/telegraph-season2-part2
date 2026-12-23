@@ -1,0 +1,6 @@
+{
+  "MINING_HASHPRICE_VERIFY.safetensors": "0x650cdd648011a0a56baec2fc54ece225bd2addf7ea0de77713916b9f691e0763",
+  "RETURN_POLICY_VERIFY.safetensors": "0x10a2b7c1a6582d507f15025e08380894dbe4c1b501b000b2db85d01f384acccd",
+  "ROUTE_ETA.safetensors": "0x7a6f2918676786fd0e8b6dff46caa1ea506d531b87e1d16ff2af88a0f77b02db",
+  "VULNERABILITY_TRIAGE.safetensors": "0xfab169335c89dc979f780a55bdda35cab6256fde42e8dc8ffab6fa6d01a3ae8e"
+}
